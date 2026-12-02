@@ -13,7 +13,7 @@ public class Item
     public string Brand { get; set; } = "";
     public string Model { get; set; } = "";
     public string SerialNumber { get; set; } = "";
-    public string Location { get; set; } = "Campus Lending Desk";
+    public string Location { get; set; } = "Mostrador de Préstamos del Campus";
     public string Condition { get; set; } = "Good";
     public bool InMaintenance { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
