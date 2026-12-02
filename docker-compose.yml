@@ -1,0 +1,35 @@
+# Entorno local con PostgreSQL.
+#   Solo la base de datos (y correr la app con dotnet run):  docker compose up -d db
+#   Base de datos + aplicación en contenedor:                 docker compose up --build
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: celd
+      POSTGRES_USER: celd
+      POSTGRES_PASSWORD: celd_local_dev   # solo para tu máquina; en producción la contraseña la genera Render
+    ports:
+      - "5432:5432"
+    volumes:
+      - celd-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U celd -d celd"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=celd;Username=celd;Password=celd_local_dev"
+      Seed__Password: "UnaClaveLocal123!"
+      # El contenedor corre en modo producción; en tu máquina no hay HTTPS, así que la cookie Secure
+      # no se guardaría. Para probar la app en contenedor localmente se usa Development.
+      ASPNETCORE_ENVIRONMENT: Development
+    ports:
+      - "8080:8080"
+
+volumes:
+  celd-pgdata:

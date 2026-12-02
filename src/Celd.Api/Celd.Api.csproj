@@ -4,4 +4,8 @@
     <ProjectReference Include="..\Celd.Application\Celd.Application.csproj" />
     <ProjectReference Include="..\Celd.Infrastructure\Celd.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Solo para generar migraciones con dotnet ef; no se publica con la aplicación -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11" PrivateAssets="all" />
+  </ItemGroup>
 </Project>

@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  construir-y-probar:
+    runs-on: ubuntu-latest
+
+    # PostgreSQL real para las pruebas de integración (la misma base que en producción)
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: celd
+          POSTGRES_PASSWORD: celd_ci
+          POSTGRES_DB: celd
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U celd -d celd"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      CELD_TEST_POSTGRES: Host=localhost;Port=5432;Username=celd;Password=celd_ci;Database=celd
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restaurar paquetes
+        run: |
+          dotnet restore tests/Celd.Tests/Celd.Tests.csproj
+          dotnet restore src/Celd.Api/Celd.Api.csproj
+      - name: Compilar
+        run: |
+          dotnet build src/Celd.Api/Celd.Api.csproj -c Release --no-restore
+          dotnet build tests/Celd.Tests/Celd.Tests.csproj -c Release --no-restore
+      - name: Ejecutar pruebas (si una falla, el cambio queda bloqueado)
+        run: dotnet test tests/Celd.Tests/Celd.Tests.csproj -c Release --no-build --logger "trx;LogFileName=resultados.trx" --logger "console;verbosity=normal"
+      - name: Guardar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-pruebas
+          path: '**/resultados.trx'
+
+  imagen-docker:
+    # Comprueba que la imagen que Render va a desplegar se puede construir
+    needs: construir-y-probar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir imagen
+        run: docker build --build-arg GIT_SHA=${{ github.sha }} -t celd:${{ github.sha }} .

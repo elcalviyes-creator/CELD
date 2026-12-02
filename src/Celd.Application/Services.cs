@@ -15,9 +15,12 @@ public class AuthService(IUserRepository users, IPasswordHasher hasher)
 
 public class CatalogService(IItemRepository items)
 {
-    public async Task<IReadOnlyList<ItemDto>> SearchAsync(string? search, string? category, CancellationToken ct = default) =>
-        (await items.SearchAsync(search, category, ct))
-            .Select(x => new ItemDto(x.Item.Id, x.Item.AssetCode, x.Item.Name, x.Item.Category, x.Available)).ToList();
+    public async Task<PageDto<ItemDto>> SearchAsync(string? search, string? category, int? page = null, int? pageSize = null, CancellationToken ct = default)
+    {
+        var (p, size) = Paging.Normalize(page, pageSize);
+        return Paging.Map(await items.SearchAsync(search, category, p, size, ct),
+            x => new ItemDto(x.Item.Id, x.Item.AssetCode, x.Item.Name, x.Item.Category, x.Available));
+    }
 
     public async Task<ItemDetailDto> GetAsync(int id, CancellationToken ct = default)
     {
@@ -39,10 +42,11 @@ public class ReservationService(IItemRepository items, IReservationRepository re
         return new ReservationResult(r.Id, r.Status.ToString());
     }
 
-    public async Task<IReadOnlyList<ReservationDto>> ListAsync(Actor a, Status? status, CancellationToken ct = default)
+    public async Task<PageDto<ReservationDto>> ListAsync(Actor a, Status? status, int? page = null, int? pageSize = null, CancellationToken ct = default)
     {
         int? owner = a.Role is Roles.Student or Roles.Faculty ? a.Id : null;       // estudiantes: solo las propias (BR-AUT-002)
-        return (await reservations.ListAsync(owner, status, ct)).Select(ToDto).ToList();
+        var (p, size) = Paging.Normalize(page, pageSize);
+        return Paging.Map(await reservations.ListPagedAsync(owner, status, p, size, ct), r => ToDto(r));
     }
 
     public async Task<ReservationDetailDto> GetAsync(Actor a, int id, CancellationToken ct = default)
@@ -80,17 +84,11 @@ public class ReservationService(IItemRepository items, IReservationRepository re
 
 public class InventoryService(IItemRepository items, IReservationRepository reservations, IUserRepository users, IUnitOfWork uow)
 {
-    public async Task<IReadOnlyList<InventoryItemDto>> ListAsync(Actor actor, CancellationToken ct = default)
+    public async Task<PageDto<InventoryItemDto>> ListAsync(Actor actor, int? page = null, int? pageSize = null, CancellationToken ct = default)
     {
         RequireStaff(actor);
-        var all = await items.ListAllAsync(ct);
-        var result = new List<InventoryItemDto>();
-        foreach (var item in all)
-        {
-            var active = await reservations.HasActiveForItemAsync(item.Id, ct);
-            result.Add(ToDto(item, !active && !item.InMaintenance));
-        }
-        return result;
+        var (p, size) = Paging.Normalize(page, pageSize);
+        return Paging.Map(await items.ListPagedAsync(p, size, ct), x => ToDto(x.Item, x.Available));   // disponibilidad calculada en la misma consulta
     }
 
     public async Task<InventoryItemDto> CreateAsync(Actor actor, ItemWriteRequest request, CancellationToken ct = default)
@@ -143,7 +141,7 @@ public class InventoryService(IItemRepository items, IReservationRepository rese
     {
         i.Name=r.Name.Trim(); i.Category=r.Category.Trim(); i.Description=r.Description?.Trim() ?? "";
         i.Brand=r.Brand?.Trim() ?? ""; i.Model=r.Model?.Trim() ?? ""; i.SerialNumber=r.SerialNumber?.Trim() ?? "";
-        i.Location=string.IsNullOrWhiteSpace(r.Location)?"Campus Lending Desk":r.Location.Trim();
+        i.Location=string.IsNullOrWhiteSpace(r.Location)?"Mostrador de Préstamos del Campus":r.Location.Trim();
         i.Condition=r.Condition; i.InMaintenance=r.InMaintenance || r.Condition=="Damaged";
     }
     private static InventoryItemDto ToDto(Item i, bool available) => new(i.Id,i.AssetCode,i.Name,i.Category,i.Description,i.Brand,i.Model,i.SerialNumber,i.Location,i.Condition,i.InMaintenance,available);
