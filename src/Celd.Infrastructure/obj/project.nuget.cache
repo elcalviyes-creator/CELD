@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "x3vgBZFvB2c=",
+  "dgSpecHash": "92ObmzQ0k6k=",
   "success": true,
-  "projectFilePath": "C:\\Users\\elian\\Downloads\\celd-layered-updated-faculty-cancel (1)\\celd-layered\\src\\Celd.Infrastructure\\Celd.Infrastructure.csproj",
+  "projectFilePath": "C:\\Users\\elian\\Downloads\\CELD\\src\\Celd.Infrastructure\\Celd.Infrastructure.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\elian\\.nuget\\packages\\microsoft.aspnetcore.cryptography.internal\\8.0.11\\microsoft.aspnetcore.cryptography.internal.8.0.11.nupkg.sha512",
     "C:\\Users\\elian\\.nuget\\packages\\microsoft.aspnetcore.cryptography.keyderivation\\8.0.11\\microsoft.aspnetcore.cryptography.keyderivation.8.0.11.nupkg.sha512",

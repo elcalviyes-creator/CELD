@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CELD | Mostrador de Préstamo de Equipos del Campus</title>
+<style>
+/* ===== Paleta RadioShack: rojo, negro y blanco ===== */
+:root{
+  --red:#e4002b; --red-d:#b30022; --red-l:#fdecef;
+  --black:#0e0e0e; --char:#1b1b1b; --char2:#2b2b2b;
+  --bg:#f0f0f0; --card:#fff; --line:#dcdcdc; --line2:#ececec;
+  --text:#1c1c1c; --muted:#666; --ok:#17703f; --ok-bg:#e6f4ec; --warn:#8a5a00; --warn-bg:#fff1d6;
+  --rail:236px;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{margin:0;font-family:"Source Sans 3","Source Sans Pro","Segoe UI",system-ui,sans-serif;font-size:15px;background:var(--bg);color:var(--text)}
+.hidden{display:none!important}
+button,input,select{font:inherit}
+svg.ic{width:20px;height:20px;flex:none}
+
+/* ===== Botones (rojo por defecto) ===== */
+button{cursor:pointer;border-radius:4px;border:1px solid var(--red);background:var(--red);color:#fff;font-weight:600;padding:9px 16px}
+button:hover{background:var(--red-d);border-color:var(--red-d)}
+button:focus-visible,.nav-item:focus-visible,.pg:focus-visible{outline:3px solid #e4002b55;outline-offset:1px}
+button.secondary{background:#fff;color:var(--text);border-color:#b9b9b9}
+button.secondary:hover{background:#f4f4f4;border-color:#8c8c8c}
+button.danger{background:#fff;color:var(--red-d);border-color:#e3a3ae}
+button.danger:hover{background:var(--red-l)}
+button.sm{padding:6px 12px;font-size:13px}
+button:disabled{opacity:.45;cursor:default}
+
+/* ===== Formularios ===== */
+label{display:block;font-size:12px;font-weight:600;color:#4b4b4b;margin-bottom:4px}
+input,select{width:100%;min-width:0;padding:9px 11px;border:1px solid #b9b9b9;border-radius:4px;background:#fff;color:var(--text)}
+input:focus,select:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 3px #e4002b33}
+input[type=checkbox]{width:auto}
+
+/* ===== Login ===== */
+.login-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:
+  radial-gradient(900px 500px at 85% -10%,#e4002b55,transparent 60%),var(--black)}
+.login-card{width:100%;max-width:420px;background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 20px 60px #0008}
+.login-card .bar{height:6px;background:var(--red)}
+.login-body{padding:30px 32px 28px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.mark{width:40px;height:40px;border-radius:8px;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:800;font-size:21px}
+.brand b{display:block;font-size:20px;letter-spacing:.3px;line-height:1.1}
+.brand small{color:var(--muted);font-size:12px}
+.login-body h1{font-size:22px;margin:0 0 4px}
+.login-body p.muted{color:var(--muted);margin:0 0 18px;font-size:14px}
+.login-body input{margin-bottom:14px}
+.hint{font-size:12px;color:var(--muted)}
+
+/* ===== Estructura (barra lateral + contenido) ===== */
+.shell{display:flex;min-height:100vh}
+.rail{width:var(--rail);flex:none;background:var(--black);color:#fff;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
+.rail .brand{margin:0;padding:20px 20px 18px;border-bottom:1px solid var(--char2)}
+.rail .brand small{color:#9b9b9b}
+.rail nav{padding:12px 0;display:flex;flex-direction:column}
+.nav-item{display:flex;align-items:center;gap:14px;width:100%;padding:13px 20px;border:0;border-left:4px solid transparent;border-radius:0;background:none;color:#cfcfcf;font-weight:600;text-align:left}
+.nav-item:hover{background:var(--char);color:#fff}
+.nav-item.active{background:var(--char);color:#fff;border-left-color:var(--red)}
+.nav-item.active svg{color:var(--red)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{background:#fff;border-bottom:1px solid var(--line);padding:14px 32px;display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;z-index:10}
+.crumb{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.topbar h1{margin:2px 0 0;font-size:23px;font-weight:600}
+.user{display:flex;align-items:center;gap:12px}
+.avatar{width:38px;height:38px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.who{line-height:1.2}.who b{display:block;font-size:14px}.who span{font-size:12px;color:var(--muted)}
+.content{padding:26px 32px 40px;width:100%;max-width:1320px}
+
+/* ===== Tarjetas, tablas ===== */
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 1px 2px #0000000d}
+.card+.card{margin-top:18px}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid var(--line)}
+.card-head h2{margin:0;font-size:17px;font-weight:600}
+.card-head p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.tools{display:flex;gap:10px;align-items:center}
+.tools input{width:260px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line2);vertical-align:middle}
+th{background:#fafafa;color:#555;font-size:11px;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+tbody tr:hover{background:#fafafa}
+td .hint{margin-top:2px}
+.actions{white-space:nowrap;text-align:right}
+.actions button+button{margin-left:6px}
+.empty{color:#8a8a8a;text-align:center;padding:34px 16px}
+
+/* ===== Chips de estado ===== */
+.status{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;background:#eee;color:#444}
+.available,.st-Returned{background:var(--ok-bg);color:var(--ok)}
+.unavailable,.st-Reserved{background:var(--warn-bg);color:var(--warn)}
+.st-CheckedOut{background:var(--black);color:#fff}
+.st-Cancelled{background:#e9e9e9;color:#666}
+
+/* ===== Estadísticas (Resumen) ===== */
+.welcome{margin:0 0 18px;font-size:15px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(130px,1fr));gap:14px}
+.stat{background:#fff;border:1px solid var(--line);border-top:4px solid var(--red);border-radius:6px;padding:16px 18px}
+.stat:nth-child(even){border-top-color:var(--black)}
+.stat span{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.stat strong{display:block;font-size:34px;margin-top:6px;font-weight:700}
+
+/* ===== Catálogo en tarjetas (como las tarjetas de curso de Blackboard) ===== */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;padding:20px}
+.eq{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff;display:flex;flex-direction:column;transition:box-shadow .15s,transform .15s}
+.eq:hover{box-shadow:0 6px 18px #00000022;transform:translateY(-2px)}
+.eq-top{height:68px;display:flex;align-items:flex-end;padding:9px 14px;color:#fff;font-weight:700;font-size:12px;letter-spacing:.1em;background:linear-gradient(135deg,var(--black) 0%,#2b2b2b 55%,var(--red) 100%)}
+.eq.off .eq-top{background:linear-gradient(135deg,#3a3a3a,#8a8a8a)}
+.eq-body{padding:14px 14px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.eq-name{font-size:16px;font-weight:600;line-height:1.25}
+.eq-cat{font-size:13px;color:var(--muted)}
+.eq-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:10px}
+
+/* ===== Paginador ===== */
+.pager{display:flex;flex-wrap:wrap;gap:12px 22px;justify-content:space-between;align-items:center;padding:14px 20px;border-top:1px solid var(--line);background:#fafafa;border-radius:0 0 6px 6px;font-size:13px;color:var(--muted)}
+.pager b{color:var(--text)}
+.pager-nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pg{min-width:36px;height:36px;padding:0 10px;border:1px solid var(--line);background:#fff;color:var(--text);border-radius:4px;font-weight:600}
+.pg:hover:not(:disabled){background:var(--red-l);border-color:var(--red);color:var(--red-d)}
+.pg.cur,.pg.cur:hover{background:var(--red);border-color:var(--red);color:#fff}
+.pg:disabled{opacity:.4}
+.gap{padding:0 4px;color:#999}
+.pager-size{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;font-weight:400;color:var(--muted)}
+.pager-size select{width:auto;padding:6px 8px}
+
+/* ===== Formulario de inventario ===== */
+#itemForm{margin:18px 20px;padding:16px;background:#fafafa;border:1px solid var(--line);border-left:4px solid var(--red);border-radius:6px}
+.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.formgrid .wide{grid-column:1/-1}
+.row{display:flex;gap:10px;margin-top:14px}
+
+/* ===== Notificación ===== */
+#msg{position:fixed;bottom:24px;right:24px;z-index:60;max-width:380px;padding:12px 16px;border-radius:6px;background:var(--black);color:#fff;border-left:5px solid #2fb36b;box-shadow:0 10px 30px #0005;display:none;font-size:14px}
+#msg.err{background:var(--red-d);border-left-color:#fff}
+
+/* ===== Responsive ===== */
+@media(max-width:1100px){.stats{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:860px){.rail{width:72px}.rail .brand div:last-child,.nav-item span{display:none}.rail .brand{justify-content:center;padding:16px 0}.nav-item{justify-content:center;padding:14px 0}.tools input{width:180px}}
+@media(max-width:640px){
+  .shell{flex-direction:column}
+  .rail{position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;height:auto;flex-direction:row;z-index:30;border-top:1px solid var(--char2)}
+  .rail .brand{display:none}
+  .rail nav{flex-direction:row;width:100%;padding:0}
+  .nav-item{flex-direction:column;gap:3px;padding:9px 4px 8px;font-size:11px;border-left:0;border-top:3px solid transparent;justify-content:center;align-items:center}
+  .nav-item span{display:block}
+  .nav-item.active{border-top-color:var(--red)}
+  .topbar{padding:12px 14px}.topbar h1{font-size:19px}.who{display:none}
+  .content{padding:16px 12px 96px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .formgrid{grid-template-columns:1fr}.formgrid .wide{grid-column:auto}
+  .tools{width:100%}.tools input{width:100%}
+  .cards{grid-template-columns:1fr 1fr;gap:10px;padding:12px}
+  .pager{justify-content:center}
+  #msg{bottom:84px;left:12px;right:12px;max-width:none}
+}
+@media(max-width:400px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div id="msg" role="status" aria-live="polite"></div>
+
+<!-- ===== Inicio de sesión ===== -->
+<div id="loginView" class="login-screen">
+  <div class="login-card">
+    <div class="bar"></div>
+    <div class="login-body">
+      <div class="brand"><div class="mark">C</div><div><b>CELD</b><small>Mostrador de Préstamo de Equipos del Campus</small></div></div>
+      <h1>Bienvenido</h1>
+      <p class="muted">Inicia sesión para acceder al sistema de préstamo de equipos.</p>
+      <label for="username">Usuario</label>
+      <input id="username" autocomplete="username" placeholder="Tu usuario">
+      <label for="password">Contraseña</label>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Tu contraseña">
+      <button style="width:100%;padding:11px" onclick="login()">Iniciar sesión</button>
+      <p class="hint" style="margin:14px 0 0">Acceso de demostración: alice, bob (estudiantes), prof (profesor) y sam (personal). Usa la contraseña configurada al iniciar el servidor.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Aplicación ===== -->
+<div id="appView" class="shell hidden">
+  <aside class="rail">
+    <div class="brand"><div class="mark">C</div><div><b>CELD</b><small>Préstamo de equipos</small></div></div>
+    <nav id="nav" aria-label="Navegación principal"></nav>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div><div class="crumb">CELD</div><h1 id="pageTitle">Catálogo</h1></div>
+      <div class="user">
+        <div class="avatar" id="avatar">?</div>
+        <div class="who"><b id="whoName"></b><span id="whoRole"></span></div>
+        <button class="secondary sm" onclick="refresh()" title="Recargar los datos de esta sección">Actualizar</button>
+        <button class="secondary sm" onclick="logout()">Salir</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- Resumen (solo personal) -->
+      <section id="v-summary" class="view hidden">
+        <p class="welcome" id="welcome"></p>
+        <div id="dashboard" class="stats"></div>
+      </section>
+
+      <!-- Catálogo -->
+      <section id="v-catalog" class="view hidden">
+        <div class="card">
+          <div class="card-head">
+            <div><h2>Catálogo de equipos</h2><p>Consulta la disponibilidad y solicita el equipo que necesitas.</p></div>
+            <div class="tools"><input id="search" type="search" placeholder="Buscar equipo..." oninput="onSearch()" aria-label="Buscar equipo"></div>
+          </div>
+          <div id="catalogCards" class="cards"></div>
+          <div id="catalogPager" class="pager hidden"></div>
+        </div>
+      </section>
+
+      <!-- Préstamos -->
+      <section id="v-loans" class="view hidden">
+        <div class="card">
+          <div class="card-head"><div><h2 id="reservationTitle">Préstamos</h2></div></div>
+          <div class="scroll"><table><thead><tr><th>#</th><th>Equipo</th><th>Solicitante</th><th>Estado</th><th></th></tr></thead><tbody id="reservationRows"></tbody></table></div>
+          <div id="loansPager" class="pager hidden"></div>
+        </div>
+      </section>
+
+      <!-- Inventario (solo personal) -->
+      <section id="v-inventory" class="view hidden">
+        <div class="card">
+          <div class="card-head">
+            <div><h2>Administración del inventario</h2><p>Cada unidad se registra individualmente mediante su código de activo.</p></div>
+            <button onclick="newItem()">+ Añadir equipo</button>
+          </div>
+          <form id="itemForm" class="hidden" onsubmit="saveItem(event)">
+            <input type="hidden" id="itemId">
+            <div class="formgrid">
+              <div><label for="assetCode">Código de activo *</label><input id="assetCode" required maxlength="40" placeholder="LAP-003"></div>
+              <div><label for="itemName">Nombre *</label><input id="itemName" required maxlength="120" placeholder="Laptop Dell 14"></div>
+              <div><label for="category">Categoría *</label><select id="category"><option>Computadora</option><option>Tablet</option><option>Cámara</option><option>Proyector</option><option>Calculadora</option><option>Audio</option><option>Accesorio</option><option>Electrónica</option><option>Otro</option></select></div>
+              <div><label for="condition">Condición</label><select id="condition"><option value="New">Nuevo</option><option value="Good" selected>Bueno</option><option value="Fair">Regular</option><option value="Damaged">Dañado</option></select></div>
+              <div><label for="brand">Marca</label><input id="brand" placeholder="Dell"></div>
+              <div><label for="model">Modelo</label><input id="model" placeholder="Latitude 5440"></div>
+              <div><label for="serial">Número de serie</label><input id="serial" placeholder="SN..." maxlength="100"></div>
+              <div><label for="location">Ubicación</label><input id="location" value="Mostrador de Préstamos del Campus"></div>
+              <div class="wide"><label for="description">Descripción</label><input id="description" placeholder="Detalles, accesorios incluidos..."></div>
+              <div class="wide"><label style="display:flex;gap:8px;align-items:center;font-weight:400"><input id="maintenance" type="checkbox"> En mantenimiento / no disponible</label></div>
+            </div>
+            <div class="row"><button type="submit">Guardar equipo</button><button type="button" class="secondary" onclick="closeForm()">Cancelar</button></div>
+          </form>
+          <div class="scroll"><table><thead><tr><th>Activo</th><th>Equipo</th><th>Marca / modelo</th><th>Serie</th><th>Condición</th><th>Ubicación</th><th>Estado</th><th></th></tr></thead><tbody id="inventoryRows"></tbody></table></div>
+          <div id="inventoryPager" class="pager hidden"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+/* ---------- Estado ---------- */
+let me = null, inventory = [], view = null, searchTimer = null, toastTimer = null;
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ROLE = {Student:'Estudiante', Faculty:'Profesor', Staff:'Personal', Admin:'Administrador'};
+const STATUS = {Reserved:'Reservado', CheckedOut:'Prestado', Returned:'Devuelto', Cancelled:'Cancelado'};
+const COND = {New:'Nuevo', Good:'Bueno', Fair:'Regular', Damaged:'Dañado'};
+const isBorrower = () => ['Student','Faculty'].includes(me?.role);
+const isStaff = () => ['Staff','Admin'].includes(me?.role);
+
+/* Paginación: página actual, tamaño y tamaños permitidos por sección */
+const pg = {
+  catalog:   {page:1, size:12, sizes:[6,12,24,48]},
+  loans:     {page:1, size:10, sizes:[10,25,50]},
+  inventory: {page:1, size:10, sizes:[10,25,50]}
+};
+const resetPages = () => Object.values(pg).forEach(p => p.page = 1);
+
+/* ---------- Utilidades ---------- */
+function say(t, error=false){
+  const m = $('msg'); m.textContent = t; m.className = error ? 'err' : ''; m.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => m.style.display = 'none', error ? 6000 : 3500);
+}
+async function api(path, method='GET', body){
+  const r = await fetch('/api' + path, {method, credentials:'same-origin', headers: body ? {'Content-Type':'application/json'} : {}, body: body ? JSON.stringify(body) : undefined});
+  const d = r.status === 204 ? null : await r.json().catch(() => null);
+  if(!r.ok) throw Error(d?.error?.message || 'Ocurrió un error (' + r.status + ').');
+  return d;
+}
+async function run(fn, msg){ try{ await fn(); say(msg); await refresh() }catch(e){ say(e.message, true) } }
+async function login(){
+  await run(async () => { await api('/auth/login','POST',{username:$('username').value, password:$('password').value}); $('password').value=''; view=null; resetPages() }, 'Sesión iniciada correctamente.');
+}
+async function logout(){ view = null; await run(() => api('/auth/logout','POST'), 'Sesión cerrada.') }
+document.addEventListener('keydown', e => { if(e.key==='Enter' && !$('loginView').classList.contains('hidden') && ['username','password'].includes(document.activeElement.id)) login() });
+
+/* ---------- Iconos y navegación ---------- */
+const svg = d => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  grid: svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'),
+  cube: svg('<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/>'),
+  clip: svg('<path d="M9 3h6v3H9z"/><path d="M7 5H5v16h14V5h-2"/><path d="M9 12h6M9 16h6"/>'),
+  box:  svg('<path d="M3 4h18v5H3z"/><path d="M5 9v11h14V9"/><path d="M10 13h4"/>')
+};
+const views = () => isStaff()
+  ? [['summary','Resumen',ICON.grid],['catalog','Catálogo',ICON.cube],['loans','Préstamos',ICON.clip],['inventory','Inventario',ICON.box]]
+  : [['catalog','Catálogo',ICON.cube],['loans','Mis préstamos',ICON.clip]];
+
+function renderNav(){
+  $('nav').innerHTML = views().map(([id,label,ic]) =>
+    `<button class="nav-item ${id===view?'active':''}" onclick="go('${id}')" ${id===view?'aria-current="page"':''}>${ic}<span>${label}</span></button>`).join('');
+}
+function showView(){
+  document.querySelectorAll('.view').forEach(s => s.classList.add('hidden'));
+  $('v-' + view).classList.remove('hidden');
+  $('pageTitle').textContent = views().find(v => v[0]===view)[1];
+}
+async function go(v){ view = v; renderNav(); showView(); await loaders[view]() }
+
+/* ---------- Paginador (estilo Blackboard) ---------- */
+function pageList(p, t){
+  if(t <= 7) return Array.from({length:t}, (_, i) => i + 1);
+  const s = new Set([1, t, p-1, p, p+1]);
+  if(p <= 3) [2,3,4].forEach(x => s.add(x));
+  if(p >= t-2) [t-1,t-2,t-3].forEach(x => s.add(x));
+  const a = [...s].filter(x => x>=1 && x<=t).sort((x,y) => x-y), out = [];
+  a.forEach((n,i) => { if(i && n - a[i-1] > 1) out.push('…'); out.push(n) });
+  return out;
+}
+function renderPager(id, key, d){
+  const el = $(id);
+  if(!d.totalCount){ el.classList.add('hidden'); el.innerHTML=''; return }
+  const {page, pageSize, totalCount, totalPages} = d;
+  const from = (page-1)*pageSize + 1, to = Math.min(page*pageSize, totalCount);
+  const nums = pageList(page, totalPages).map(n => n==='…' ? '<span class="gap">…</span>'
+    : `<button class="pg ${n===page?'cur':''}" ${n===page?'aria-current="page"':''} aria-label="Página ${n}" onclick="setPage('${key}',${n})">${n}</button>`).join('');
+  el.classList.remove('hidden');
+  el.innerHTML = `<div>Mostrando <b>${from}–${to}</b> de <b>${totalCount}</b></div>
+    <div class="pager-nav">
+      <button class="pg" ${page<=1?'disabled':''} aria-label="Página anterior" onclick="setPage('${key}',${page-1})">‹</button>${nums}
+      <button class="pg" ${page>=totalPages?'disabled':''} aria-label="Página siguiente" onclick="setPage('${key}',${page+1})">›</button>
+    </div>
+    <label class="pager-size">Por página
+      <select onchange="setSize('${key}',this.value)">${pg[key].sizes.map(n => `<option ${n===pageSize?'selected':''}>${n}</option>`).join('')}</select>
+    </label>`;
+}
+/* Si la página pedida ya no existe (p. ej. se borró el último elemento), vuelve a la última */
+function clamp(key, d, loader){
+  if(d.totalPages > 0 && d.page > d.totalPages){ pg[key].page = d.totalPages; loader(); return true }
+  return false;
+}
+const loaders = {summary:() => loadSummary(), catalog:() => loadCatalog(), loans:() => loadReservations(), inventory:() => loadInventory()};
+function setPage(key, n){ pg[key].page = n; loaders[key]() }
+function setSize(key, v){ pg[key].size = +v; pg[key].page = 1; loaders[key]() }
+function onSearch(){ clearTimeout(searchTimer); searchTimer = setTimeout(() => { pg.catalog.page = 1; loadCatalog() }, 250) }
+
+/* ---------- Catálogo ---------- */
+async function loadCatalog(){
+  try{
+    const q = new URLSearchParams({search:$('search').value, page:pg.catalog.page, pageSize:pg.catalog.size});
+    const d = await api('/items?' + q);
+    if(clamp('catalog', d, loadCatalog)) return;
+    $('catalogCards').innerHTML = d.items.length ? d.items.map(i => `
+      <article class="eq ${i.available?'':'off'}">
+        <div class="eq-top">${esc(i.assetCode)}</div>
+        <div class="eq-body">
+          <div class="eq-name">${esc(i.name)}</div>
+          <div class="eq-cat">${esc(i.category)}</div>
+          <div class="eq-foot">
+            <span class="status ${i.available?'available':'unavailable'}">${i.available?'Disponible':'No disponible'}</span>
+            ${isBorrower() && i.available ? `<button class="sm" onclick="run(()=>api('/reservations','POST',{itemId:${i.id}}),'Solicitud registrada.')">Solicitar</button>` : ''}
+          </div>
+        </div>
+      </article>`).join('') : '<div class="empty" style="grid-column:1/-1">No hay equipos que coincidan.</div>';
+    renderPager('catalogPager', 'catalog', d);
+  }catch(e){ say(e.message, true) }
+}
+
+/* ---------- Préstamos ---------- */
+async function loadReservations(){
+  if(!me) return;
+  try{
+    $('reservationTitle').textContent = isBorrower() ? 'Mis solicitudes y préstamos' : 'Cola de préstamos';
+    const q = new URLSearchParams({page:pg.loans.page, pageSize:pg.loans.size});
+    const d = await api('/reservations?' + q);
+    if(clamp('loans', d, loadReservations)) return;
+    $('reservationRows').innerHTML = d.items.length ? d.items.map(r => {
+      let b = '';
+      if(isBorrower() && r.status==='Reserved') b = `<button class="secondary sm" onclick="run(()=>api('/reservations/${r.id}/cancel','POST'),'Solicitud cancelada.')">Cancelar</button>`;
+      if(isStaff() && r.status==='Reserved') b = `<button class="sm" onclick="run(()=>api('/reservations/${r.id}/pickup','POST'),'Entrega registrada.')">Entregar</button>`;
+      if(isStaff() && r.status==='CheckedOut') b = `<button class="sm" onclick="run(()=>api('/reservations/${r.id}/return','POST'),'Devolución registrada.')">Devolver</button>`;
+      return `<tr><td>${r.id}</td><td>${esc(r.item)}<div class="hint">${esc(r.assetCode)}</div></td><td>${esc(r.student)}</td><td><span class="status st-${esc(r.status)}">${esc(STATUS[r.status] || r.status)}</span></td><td class="actions">${b}</td></tr>`;
+    }).join('') : '<tr><td colspan="5" class="empty">No hay préstamos registrados.</td></tr>';
+    renderPager('loansPager', 'loans', d);
+  }catch(e){ say(e.message, true) }
+}
+
+/* ---------- Resumen (personal) ---------- */
+async function loadSummary(){
+  try{
+    $('welcome').textContent = 'Hola, ' + me.displayName + '. Control centralizado del inventario y los préstamos del campus.';
+    const d = await api('/dashboard');
+    $('dashboard').innerHTML = [['Equipos',d.totalItems],['Disponibles',d.availableItems],['Prestados',d.checkedOutItems],['Reservados',d.reservedItems],['Mantenimiento',d.maintenanceItems],['Usuarios',d.totalUsers]]
+      .map(x => `<div class="stat"><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join('');
+  }catch(e){ say(e.message, true) }
+}
+
+/* ---------- Inventario (personal) ---------- */
+async function loadInventory(){
+  if(!isStaff()) return;
+  try{
+    const q = new URLSearchParams({page:pg.inventory.page, pageSize:pg.inventory.size});
+    const d = await api('/inventory?' + q);
+    if(clamp('inventory', d, loadInventory)) return;
+    inventory = d.items;
+    $('inventoryRows').innerHTML = inventory.length ? inventory.map(i => `<tr><td>${esc(i.assetCode)}</td><td>${esc(i.name)}<div class="hint">${esc(i.category)}</div></td><td>${esc(i.brand)} ${esc(i.model)}</td><td>${esc(i.serialNumber)}</td><td>${esc(COND[i.condition] || i.condition)}</td><td>${esc(i.location)}</td><td><span class="status ${i.available?'available':'unavailable'}">${i.inMaintenance?'Mantenimiento':i.available?'Disponible':'En préstamo'}</span></td><td class="actions"><button class="secondary sm" onclick="editItem(${i.id})">Editar</button><button class="danger sm" onclick="deleteItem(${i.id})">Eliminar</button></td></tr>`).join('')
+      : '<tr><td colspan="8" class="empty">El inventario está vacío.</td></tr>';
+    renderPager('inventoryPager', 'inventory', d);
+  }catch(e){ say(e.message, true) }
+}
+function newItem(){ $('itemForm').classList.remove('hidden'); $('itemForm').reset(); $('itemId').value=''; $('location').value='Mostrador de Préstamos del Campus'; $('condition').value='Good'; $('assetCode').focus() }
+function closeForm(){ $('itemForm').classList.add('hidden') }
+function editItem(id){
+  const i = inventory.find(x => x.id === id); if(!i) return;
+  $('itemForm').classList.remove('hidden');
+  $('itemId').value=i.id; $('assetCode').value=i.assetCode; $('itemName').value=i.name; $('category').value=i.category; $('condition').value=i.condition;
+  $('brand').value=i.brand; $('model').value=i.model; $('serial').value=i.serialNumber; $('location').value=i.location; $('description').value=i.description; $('maintenance').checked=i.inMaintenance;
+  $('itemForm').scrollIntoView({behavior:'smooth', block:'center'});
+}
+async function saveItem(e){
+  e.preventDefault();
+  const body = {assetCode:$('assetCode').value, name:$('itemName').value, category:$('category').value, description:$('description').value, brand:$('brand').value, model:$('model').value, serialNumber:$('serial').value, location:$('location').value, condition:$('condition').value, inMaintenance:$('maintenance').checked};
+  const id = $('itemId').value;
+  await run(async () => { await api(id ? '/inventory/' + id : '/inventory', id ? 'PUT' : 'POST', body); closeForm() }, id ? 'Equipo actualizado.' : 'Equipo añadido al inventario.');
+}
+async function deleteItem(id){
+  if(!confirm('¿Eliminar este equipo? Los equipos con historial de préstamos no se pueden eliminar.')) return;
+  await run(() => api('/inventory/' + id, 'DELETE'), 'Equipo eliminado.');
+}
+
+/* ---------- Arranque / sesión ---------- */
+async function refresh(){
+  try{ me = await api('/me') }catch{ me = null }
+  if(!me){
+    $('loginView').classList.remove('hidden'); $('appView').classList.add('hidden'); view = null; resetPages(); return;
+  }
+  $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden');
+  $('avatar').textContent = (me.displayName || '?').trim().charAt(0).toUpperCase();
+  $('whoName').textContent = me.displayName; $('whoRole').textContent = ROLE[me.role] || me.role;
+  const allowed = views().map(v => v[0]);
+  if(!allowed.includes(view)) view = allowed[0];
+  renderNav(); showView(); await loaders[view]();
+}
+refresh();
+</script>
+</body>
+</html>

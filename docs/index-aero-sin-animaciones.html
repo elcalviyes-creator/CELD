@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CELD | Mostrador de Préstamo de Equipos del Campus</title>
+<style>
+/* ===== Frutiger Aero: cielo, cristal, brillo y naturaleza ===== */
+:root{
+  --navy:#0b2e4f; --text:#15324d; --muted:#4d6d88;
+  --blue:#1e9be8; --blue-d:#0b6fc0; --aqua:#3fd0e8; --green:#4cbb3f; --green-d:#2a8a2e; --red:#e0432b;
+  --glass:linear-gradient(180deg,rgba(255,255,255,.86),rgba(255,255,255,.62));
+  --line:rgba(120,190,235,.55); --line2:rgba(120,190,235,.28);
+  --rail:240px;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{
+  margin:0;font-family:"Segoe UI","Frutiger","Trebuchet MS","Lucida Grande",system-ui,sans-serif;font-size:15px;color:var(--text);
+  background:
+    radial-gradient(520px 340px at 12% -4%,rgba(255,255,255,.95),transparent 70%),
+    radial-gradient(700px 420px at 92% 6%,rgba(255,255,255,.55),transparent 70%),
+    linear-gradient(180deg,#2d9be8 0%,#62c3f6 34%,#b7e8ff 68%,#e4f7ff 100%) fixed;
+}
+.hidden{display:none!important}
+button,input,select{font:inherit}
+svg.ic{width:20px;height:20px;flex:none}
+
+/* ===== Escenario: burbujas y colinas ===== */
+.bubbles,.hills{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.bubble{position:absolute;border-radius:50%;
+  background:radial-gradient(circle at 30% 26%,rgba(255,255,255,.95) 0,rgba(255,255,255,.4) 16%,rgba(255,255,255,.06) 46%,rgba(120,215,255,.2) 76%,rgba(255,255,255,.55) 100%);
+  border:1px solid rgba(255,255,255,.75);
+  box-shadow:inset 0 -12px 26px rgba(70,185,255,.35),0 12px 34px rgba(0,120,200,.18);
+  animation:flota 16s ease-in-out infinite}
+.bubble:nth-child(1){width:210px;height:210px;left:-50px;top:18%}
+.bubble:nth-child(2){width:84px;height:84px;left:30%;top:10%;animation-delay:-4s}
+.bubble:nth-child(3){width:150px;height:150px;right:6%;top:30%;animation-delay:-8s}
+.bubble:nth-child(4){width:56px;height:56px;right:28%;top:62%;animation-delay:-2s}
+.bubble:nth-child(5){width:110px;height:110px;left:12%;top:68%;animation-delay:-11s}
+.bubble:nth-child(6){width:34px;height:34px;left:55%;top:40%;animation-delay:-6s}
+.bubble:nth-child(7){width:70px;height:70px;right:-14px;top:8%;animation-delay:-9s}
+@keyframes flota{0%,100%{transform:translateY(0) translateX(0)}50%{transform:translateY(-26px) translateX(10px)}}
+.hills{inset:auto 0 0 0;height:34vh}
+.hills::before,.hills::after{content:"";position:absolute;border-radius:50%}
+.hills::before{left:-25%;bottom:-78%;width:95%;height:120%;background:radial-gradient(ellipse at 50% 18%,#a6ee6c 0,#52c243 52%,#2c8f3a 100%)}
+.hills::after{right:-30%;bottom:-92%;width:105%;height:130%;background:radial-gradient(ellipse at 50% 18%,#86e070 0,#37ac49 58%,#1f7a35 100%)}
+@media(prefers-reduced-motion:reduce){.bubble{animation:none}}
+.shell,.login-screen{position:relative;z-index:1}
+.hidden{display:none!important}
+
+/* ===== Botones: píldoras brillantes con reflejo al 50% ===== */
+button{position:relative;cursor:pointer;border-radius:999px;border:1px solid #0a6db8;color:#fff;font-weight:600;padding:9px 20px;
+  text-shadow:0 1px 1px #04406e99;
+  background:linear-gradient(180deg,#6fd0ff 0%,#2aa5ee 49%,#0a82d8 51%,#35b8f7 100%);
+  box-shadow:inset 0 1px 0 #ffffffcc,inset 0 -1px 0 #ffffff44,0 3px 8px #0a6db855;
+  transition:filter .15s,transform .05s}
+button:hover{filter:brightness(1.08) saturate(1.12)}
+button:active{transform:translateY(1px);filter:brightness(.96)}
+button:focus-visible,.nav-item:focus-visible,.pg:focus-visible{outline:3px solid #ffffffcc;outline-offset:1px;box-shadow:0 0 0 5px #1e9be899}
+button.go{border-color:#2a8a2e;text-shadow:0 1px 1px #0d4a1799;
+  background:linear-gradient(180deg,#a5f272 0%,#4cc13f 49%,#2a9e35 51%,#63d352 100%);
+  box-shadow:inset 0 1px 0 #ffffffcc,inset 0 -1px 0 #ffffff44,0 3px 8px #2a8a2e55}
+button.secondary{color:#0b4a7d;text-shadow:none;border-color:#8cc3ea;
+  background:linear-gradient(180deg,#fff 0%,#e9f6ff 49%,#d2eafa 51%,#eef9ff 100%);
+  box-shadow:inset 0 1px 0 #fff,0 2px 6px #0a6db830}
+button.danger{color:#b3260f;text-shadow:none;border-color:#f0a595;
+  background:linear-gradient(180deg,#fff 0%,#ffeae5 49%,#ffd2c7 51%,#fff1ee 100%);
+  box-shadow:inset 0 1px 0 #fff,0 2px 6px #e0432b30}
+button.sm{padding:6px 14px;font-size:13px}
+button:disabled{opacity:.5;cursor:default;filter:grayscale(.4)}
+
+/* ===== Formularios ===== */
+label{display:block;font-size:12px;font-weight:600;color:#33566f;margin-bottom:4px}
+input,select{width:100%;min-width:0;padding:9px 13px;border:1px solid #8cc3ea;border-radius:12px;color:var(--text);
+  background:linear-gradient(180deg,#eef9ff,#fff);box-shadow:inset 0 2px 4px rgba(0,100,160,.14)}
+input:focus,select:focus{outline:none;border-color:#2aa5ee;box-shadow:inset 0 2px 4px rgba(0,100,160,.14),0 0 0 3px rgba(42,165,238,.35)}
+input[type=checkbox]{width:auto}
+
+/* ===== Cristal (paneles) ===== */
+.glass,.card{background:var(--glass);border:1px solid rgba(255,255,255,.95);border-radius:20px;
+  box-shadow:0 10px 34px rgba(0,90,160,.28),inset 0 1px 0 #fff,inset 0 -1px 0 rgba(255,255,255,.4);
+  backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4)}
+
+/* ===== Logo (esfera brillante) ===== */
+.mark{position:relative;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:21px;flex:none;
+  text-shadow:0 1px 2px #04406e99;overflow:hidden;
+  background:radial-gradient(circle at 35% 22%,#eafcff 0,#7fe0ff 20%,#1fa3ee 60%,#0a67b8 100%);
+  box-shadow:inset 0 -5px 10px rgba(0,70,150,.45),0 4px 10px rgba(0,100,180,.45)}
+.mark::before{content:"";position:absolute;left:12%;right:12%;top:4%;height:46%;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,.05))}
+.mark span{position:relative}
+.brand{display:flex;align-items:center;gap:12px}
+.brand b{display:block;font-size:21px;letter-spacing:.4px;line-height:1.1;color:var(--navy)}
+.brand small{color:var(--muted);font-size:12px}
+
+/* ===== Login ===== */
+.login-screen{min-height:100vh;display:grid;place-items:center;padding:24px}
+.login-card{width:100%;max-width:430px;overflow:hidden}
+.login-card .bar{height:8px;background:linear-gradient(90deg,#1e9be8,#3fd0e8 50%,#6fdc5a)}
+.login-body{padding:30px 34px 28px}
+.login-body .brand{margin-bottom:20px}
+.login-body .mark{width:54px;height:54px;font-size:27px}
+.login-body h1{font-size:26px;margin:0 0 4px;font-weight:600;color:var(--navy);text-shadow:0 1px 0 #fff}
+.login-body p.muted{color:var(--muted);margin:0 0 18px;font-size:14px}
+.login-body input{margin-bottom:14px}
+.hint{font-size:12px;color:var(--muted)}
+
+/* ===== Estructura (barra lateral flotante + contenido) ===== */
+.shell{display:flex;min-height:100vh;gap:0}
+.rail{width:var(--rail);flex:none;position:sticky;top:16px;height:calc(100vh - 32px);margin:16px 0 16px 16px;display:flex;flex-direction:column;border-radius:22px;overflow:hidden}
+.rail .brand{padding:18px 18px 16px;border-bottom:1px solid var(--line2)}
+.rail nav{padding:12px;display:flex;flex-direction:column;gap:6px}
+.nav-item{display:flex;align-items:center;gap:12px;width:100%;padding:8px 12px;border:1px solid transparent;border-radius:16px;background:none;box-shadow:none;text-shadow:none;color:var(--navy);font-weight:600;text-align:left;filter:none}
+.nav-item:hover{background:rgba(255,255,255,.65);filter:none;border-color:#ffffffcc}
+.nav-item .orb{position:relative;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none;overflow:hidden;
+  background:radial-gradient(circle at 35% 22%,#eafcff 0,#7fe0ff 22%,#1fa3ee 62%,#0b6fc0 100%);
+  box-shadow:inset 0 -4px 8px rgba(0,70,150,.4),0 3px 7px rgba(0,100,180,.4)}
+.nav-item .orb::before{content:"";position:absolute;left:14%;right:14%;top:5%;height:44%;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.8),rgba(255,255,255,.04))}
+.nav-item .orb svg.ic{position:relative;width:18px;height:18px;filter:drop-shadow(0 1px 1px rgba(0,50,100,.55))}
+.nav-item.active{color:#fff;text-shadow:0 1px 1px #04406e99;border-color:#0a6db8;
+  background:linear-gradient(180deg,#6fd0ff 0%,#2aa5ee 49%,#0a82d8 51%,#35b8f7 100%);
+  box-shadow:inset 0 1px 0 #ffffffcc,0 3px 8px #0a6db855}
+.nav-item.active .orb{background:radial-gradient(circle at 35% 22%,#f3ffe8 0,#a5f272 22%,#3fbb3a 62%,#25882d 100%)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{margin:16px 16px 0;padding:12px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:16px;z-index:10;border-radius:20px}
+.crumb{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.topbar h1{margin:1px 0 0;font-size:25px;font-weight:600;color:var(--navy);text-shadow:0 1px 0 #fff}
+.user{display:flex;align-items:center;gap:12px}
+.avatar{position:relative;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none;overflow:hidden;text-shadow:0 1px 2px #0d4a1799;
+  background:radial-gradient(circle at 35% 22%,#f3ffe8 0,#a5f272 22%,#3fbb3a 62%,#25882d 100%);box-shadow:inset 0 -4px 8px rgba(0,90,40,.4),0 3px 7px rgba(0,100,40,.35)}
+.who{line-height:1.2}.who b{display:block;font-size:14px;color:var(--navy)}.who span{font-size:12px;color:var(--muted)}
+.content{padding:18px 16px 56px;width:100%;max-width:1340px}
+
+/* ===== Tarjetas contenedoras, tablas ===== */
+.card+.card{margin-top:18px}
+.card{overflow:hidden}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:18px 22px;border-bottom:1px solid var(--line2);
+  background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,0))}
+.card-head h2{margin:0;font-size:19px;font-weight:600;color:var(--navy)}
+.card-head p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.tools{display:flex;gap:10px;align-items:center}
+.tools input{width:270px;border-radius:999px;padding-left:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line2);vertical-align:middle}
+th{background:linear-gradient(180deg,#f2fbff,#cde9fa);color:#2c5878;font-size:11px;text-transform:uppercase;letter-spacing:.07em;white-space:nowrap;text-shadow:0 1px 0 #fff}
+tbody tr{background:rgba(255,255,255,.4)}
+tbody tr:hover{background:rgba(200,240,255,.65)}
+td:first-child{white-space:nowrap}
+td .hint{margin-top:2px}
+.actions{white-space:nowrap;text-align:right}
+.actions button+button{margin-left:6px}
+.empty{color:var(--muted);text-align:center;padding:36px 16px}
+
+/* ===== Chips de estado (gotas brillantes) ===== */
+.status{display:inline-block;white-space:nowrap;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:700;border:1px solid #bcd3e3;color:#3d566b;
+  background:linear-gradient(180deg,#fff,#e5eef5 50%,#d5e3ed 52%,#eef5fa);box-shadow:inset 0 1px 0 #fff}
+.available,.st-Returned{color:#17632a;border-color:#8fd68b;background:linear-gradient(180deg,#f3ffec,#c8f2b8 50%,#aee89b 52%,#d7f7c9)}
+.unavailable,.st-Reserved{color:#8a4b00;border-color:#f2c46e;background:linear-gradient(180deg,#fffaea,#ffe9b0 50%,#ffdc85 52%,#fff0c4)}
+.st-CheckedOut{color:#fff;border-color:#0a6db8;text-shadow:0 1px 1px #04406e99;background:linear-gradient(180deg,#6fd0ff,#2aa5ee 50%,#0a82d8 52%,#35b8f7)}
+.st-Cancelled{color:#566a7a;background:linear-gradient(180deg,#f6f9fb,#e1e9ef 50%,#d3dde5 52%,#eaf0f4)}
+
+/* ===== Estadísticas (Resumen) ===== */
+.welcome{margin:0 0 16px;font-size:16px;color:var(--navy);font-weight:600;text-shadow:0 1px 0 #ffffffaa}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(130px,1fr));gap:14px}
+.stat{position:relative;overflow:hidden;padding:18px 18px 16px;border-radius:20px;background:var(--glass);border:1px solid rgba(255,255,255,.95);
+  box-shadow:0 10px 28px rgba(0,90,160,.25),inset 0 1px 0 #fff;backdrop-filter:blur(10px)}
+.stat::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;background:linear-gradient(90deg,#1e9be8,#3fd0e8)}
+.stat:nth-child(even)::before{background:linear-gradient(90deg,#4cbb3f,#a5f272)}
+.stat span{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.stat strong{display:block;font-size:38px;margin-top:6px;font-weight:600;color:var(--navy);text-shadow:0 1px 0 #fff}
+
+/* ===== Catálogo: tarjetas de cristal con banda brillante ===== */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:18px;padding:22px}
+.eq{border:1px solid rgba(255,255,255,.95);border-radius:18px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(235,248,255,.8));
+  display:flex;flex-direction:column;box-shadow:0 6px 20px rgba(0,90,160,.22),inset 0 1px 0 #fff;transition:box-shadow .2s,transform .2s}
+.eq:hover{box-shadow:0 14px 34px rgba(0,110,190,.38),inset 0 1px 0 #fff;transform:translateY(-4px)}
+.eq-top{position:relative;height:88px;display:flex;justify-content:space-between;align-items:flex-end;padding:10px 14px;overflow:hidden;
+  background:
+    radial-gradient(circle at 78% 26%,rgba(255,255,255,.45) 0 16px,transparent 17px),
+    radial-gradient(circle at 60% 74%,rgba(255,255,255,.3) 0 9px,transparent 10px),
+    linear-gradient(135deg,#1e9be8 0%,#3fd0e8 55%,#6fdc5a 100%)}
+.eq-top::before{content:"";position:absolute;left:0;right:0;top:0;height:50%;background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.08))}
+.eq.off .eq-top{background:
+    radial-gradient(circle at 78% 26%,rgba(255,255,255,.4) 0 16px,transparent 17px),
+    linear-gradient(135deg,#6f8fa8 0%,#a6bccb 100%)}
+.eq-code{position:relative;color:#fff;font-weight:700;font-size:12px;letter-spacing:.12em;text-shadow:0 1px 2px #04406ecc}
+.eq-orb{position:relative;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#0b6fc0;
+  background:radial-gradient(circle at 35% 25%,#fff 0,rgba(255,255,255,.78) 55%,rgba(255,255,255,.42) 100%);
+  border:1px solid rgba(255,255,255,.9);box-shadow:inset 0 -4px 8px rgba(0,110,190,.25),0 4px 10px rgba(0,80,150,.3)}
+.eq-orb svg.ic{width:24px;height:24px}
+.eq.off .eq-orb{color:#5d7a90}
+.eq-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:5px;flex:1}
+.eq-name{font-size:16px;font-weight:600;line-height:1.25;color:var(--navy)}
+.eq-cat{font-size:13px;color:var(--muted)}
+.eq-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:10px}
+
+/* ===== Paginador ===== */
+.pager{display:flex;flex-wrap:wrap;gap:12px 22px;justify-content:space-between;align-items:center;padding:14px 22px;border-top:1px solid var(--line2);
+  background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(200,235,252,.6));font-size:13px;color:var(--muted)}
+.pager b{color:var(--navy)}
+.pager-nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pg{min-width:38px;height:38px;padding:0 12px;border-radius:999px;color:#0b4a7d;text-shadow:none;font-weight:700;border:1px solid #8cc3ea;
+  background:linear-gradient(180deg,#fff 0%,#e9f6ff 49%,#d2eafa 51%,#eef9ff 100%);box-shadow:inset 0 1px 0 #fff,0 2px 5px #0a6db830}
+.pg:hover:not(:disabled){filter:brightness(1.05);background:linear-gradient(180deg,#fff 0%,#d9f1ff 49%,#bfe3f8 51%,#e2f5ff 100%)}
+.pg.cur,.pg.cur:hover{color:#fff;border-color:#0a6db8;text-shadow:0 1px 1px #04406e99;
+  background:linear-gradient(180deg,#6fd0ff 0%,#2aa5ee 49%,#0a82d8 51%,#35b8f7 100%);box-shadow:inset 0 1px 0 #ffffffcc,0 3px 8px #0a6db855}
+.pg:disabled{opacity:.45}
+.gap{padding:0 4px;color:#7ba3c0}
+.pager-size{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;font-weight:600;color:var(--muted)}
+.pager-size select{width:auto;padding:6px 12px;border-radius:999px}
+
+/* ===== Formulario de inventario ===== */
+#itemForm{margin:18px 22px;padding:18px;border-radius:18px;border:1px solid rgba(255,255,255,.95);border-left:6px solid var(--green);
+  background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(228,246,255,.7));box-shadow:0 6px 18px rgba(0,90,160,.18),inset 0 1px 0 #fff}
+.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.formgrid .wide{grid-column:1/-1}
+.row{display:flex;gap:10px;margin-top:14px}
+
+/* ===== Notificación ===== */
+#msg{position:fixed;bottom:26px;right:26px;z-index:60;max-width:390px;padding:12px 20px;border-radius:999px;color:#fff;font-weight:600;font-size:14px;display:none;
+  text-shadow:0 1px 1px #0d4a1799;border:1px solid #2a8a2e;
+  background:linear-gradient(180deg,#a5f272 0%,#4cc13f 49%,#2a9e35 51%,#63d352 100%);box-shadow:inset 0 1px 0 #ffffffcc,0 10px 28px #0a4a2a66}
+#msg.err{border-color:#a8260f;text-shadow:0 1px 1px #5a0f0499;background:linear-gradient(180deg,#ff9b86 0%,#e8553a 49%,#c63a20 51%,#ee6a50 100%);box-shadow:inset 0 1px 0 #ffffffcc,0 10px 28px #5a0f0466}
+
+/* ===== Responsive ===== */
+@media(max-width:1100px){.stats{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:860px){
+  .rail{width:76px}.rail .brand div:last-child,.nav-item .lbl{display:none}
+  .rail .brand{justify-content:center;padding:16px 0}.nav-item{justify-content:center;padding:8px 0}.tools input{width:190px}
+}
+@media(max-width:640px){
+  .shell{flex-direction:column}
+  .rail{position:fixed;left:10px;right:10px;bottom:10px;top:auto;width:auto;height:auto;margin:0;flex-direction:row;z-index:30;border-radius:24px}
+  .rail .brand{display:none}
+  .rail nav{flex-direction:row;width:100%;padding:6px;gap:4px}
+  .nav-item{flex:1;flex-direction:column;gap:2px;padding:6px 4px;font-size:11px;justify-content:center;align-items:center;border-radius:18px}
+  .nav-item .lbl{display:block}
+  .nav-item .orb{width:30px;height:30px}
+  .topbar{margin:10px 10px 0;top:10px;padding:10px 14px}.topbar h1{font-size:20px}.who{display:none}
+  .content{padding:14px 10px 108px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .formgrid{grid-template-columns:1fr}.formgrid .wide{grid-column:auto}
+  .tools{width:100%}.tools input{width:100%}
+  .cards{grid-template-columns:1fr 1fr;gap:12px;padding:14px}
+  .pager{justify-content:center}
+  #msg{bottom:104px;left:14px;right:14px;max-width:none;text-align:center}
+  .hills{height:24vh}
+}
+@media(max-width:400px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="bubbles" aria-hidden="true"><div class="bubble"></div><div class="bubble"></div><div class="bubble"></div><div class="bubble"></div><div class="bubble"></div><div class="bubble"></div><div class="bubble"></div></div>
+<div class="hills" aria-hidden="true"></div>
+
+<div id="msg" role="status" aria-live="polite"></div>
+
+<!-- ===== Inicio de sesión ===== -->
+<div id="loginView" class="login-screen">
+  <div class="login-card glass">
+    <div class="bar"></div>
+    <div class="login-body">
+      <div class="brand"><div class="mark"><span>C</span></div><div><b>CELD</b><small>Mostrador de Préstamo de Equipos del Campus</small></div></div>
+      <h1>Bienvenido</h1>
+      <p class="muted">Inicia sesión para acceder al sistema de préstamo de equipos.</p>
+      <label for="username">Usuario</label>
+      <input id="username" autocomplete="username" placeholder="Tu usuario">
+      <label for="password">Contraseña</label>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Tu contraseña">
+      <button class="go" style="width:100%;padding:12px" onclick="login()">Iniciar sesión</button>
+      <p class="hint" style="margin:14px 0 0">Acceso de demostración: alice, bob (estudiantes), prof (profesor) y sam (personal). Usa la contraseña configurada al iniciar el servidor.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Aplicación ===== -->
+<div id="appView" class="shell hidden">
+  <aside class="rail glass">
+    <div class="brand"><div class="mark"><span>C</span></div><div><b>CELD</b><small>Préstamo de equipos</small></div></div>
+    <nav id="nav" aria-label="Navegación principal"></nav>
+  </aside>
+
+  <div class="main">
+    <header class="topbar glass">
+      <div><div class="crumb">CELD</div><h1 id="pageTitle">Catálogo</h1></div>
+      <div class="user">
+        <div class="avatar" id="avatar">?</div>
+        <div class="who"><b id="whoName"></b><span id="whoRole"></span></div>
+        <button class="secondary sm" onclick="refresh()" title="Recargar los datos de esta sección">Actualizar</button>
+        <button class="secondary sm" onclick="logout()">Salir</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- Resumen (solo personal) -->
+      <section id="v-summary" class="view hidden">
+        <p class="welcome" id="welcome"></p>
+        <div id="dashboard" class="stats"></div>
+      </section>
+
+      <!-- Catálogo -->
+      <section id="v-catalog" class="view hidden">
+        <div class="card">
+          <div class="card-head">
+            <div><h2>Catálogo de equipos</h2><p>Consulta la disponibilidad y solicita el equipo que necesitas.</p></div>
+            <div class="tools"><input id="search" type="search" placeholder="Buscar equipo..." oninput="onSearch()" aria-label="Buscar equipo"></div>
+          </div>
+          <div id="catalogCards" class="cards"></div>
+          <div id="catalogPager" class="pager hidden"></div>
+        </div>
+      </section>
+
+      <!-- Préstamos -->
+      <section id="v-loans" class="view hidden">
+        <div class="card">
+          <div class="card-head"><div><h2 id="reservationTitle">Préstamos</h2></div></div>
+          <div class="scroll"><table><thead><tr><th>#</th><th>Equipo</th><th>Solicitante</th><th>Estado</th><th></th></tr></thead><tbody id="reservationRows"></tbody></table></div>
+          <div id="loansPager" class="pager hidden"></div>
+        </div>
+      </section>
+
+      <!-- Inventario (solo personal) -->
+      <section id="v-inventory" class="view hidden">
+        <div class="card">
+          <div class="card-head">
+            <div><h2>Administración del inventario</h2><p>Cada unidad se registra individualmente mediante su código de activo.</p></div>
+            <button class="go" onclick="newItem()">+ Añadir equipo</button>
+          </div>
+          <form id="itemForm" class="hidden" onsubmit="saveItem(event)">
+            <input type="hidden" id="itemId">
+            <div class="formgrid">
+              <div><label for="assetCode">Código de activo *</label><input id="assetCode" required maxlength="40" placeholder="LAP-003"></div>
+              <div><label for="itemName">Nombre *</label><input id="itemName" required maxlength="120" placeholder="Laptop Dell 14"></div>
+              <div><label for="category">Categoría *</label><select id="category"><option>Computadora</option><option>Tablet</option><option>Cámara</option><option>Proyector</option><option>Calculadora</option><option>Audio</option><option>Accesorio</option><option>Electrónica</option><option>Otro</option></select></div>
+              <div><label for="condition">Condición</label><select id="condition"><option value="New">Nuevo</option><option value="Good" selected>Bueno</option><option value="Fair">Regular</option><option value="Damaged">Dañado</option></select></div>
+              <div><label for="brand">Marca</label><input id="brand" placeholder="Dell"></div>
+              <div><label for="model">Modelo</label><input id="model" placeholder="Latitude 5440"></div>
+              <div><label for="serial">Número de serie</label><input id="serial" placeholder="SN..." maxlength="100"></div>
+              <div><label for="location">Ubicación</label><input id="location" value="Mostrador de Préstamos del Campus"></div>
+              <div class="wide"><label for="description">Descripción</label><input id="description" placeholder="Detalles, accesorios incluidos..."></div>
+              <div class="wide"><label style="display:flex;gap:8px;align-items:center;font-weight:400"><input id="maintenance" type="checkbox"> En mantenimiento / no disponible</label></div>
+            </div>
+            <div class="row"><button type="submit" class="go">Guardar equipo</button><button type="button" class="secondary" onclick="closeForm()">Cancelar</button></div>
+          </form>
+          <div class="scroll"><table><thead><tr><th>Activo</th><th>Equipo</th><th>Marca / modelo</th><th>Serie</th><th>Condición</th><th>Ubicación</th><th>Estado</th><th></th></tr></thead><tbody id="inventoryRows"></tbody></table></div>
+          <div id="inventoryPager" class="pager hidden"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+/* ---------- Estado ---------- */
+let me = null, inventory = [], view = null, searchTimer = null, toastTimer = null;
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ROLE = {Student:'Estudiante', Faculty:'Profesor', Staff:'Personal', Admin:'Administrador'};
+const STATUS = {Reserved:'Reservado', CheckedOut:'Prestado', Returned:'Devuelto', Cancelled:'Cancelado'};
+const COND = {New:'Nuevo', Good:'Bueno', Fair:'Regular', Damaged:'Dañado'};
+const isBorrower = () => ['Student','Faculty'].includes(me?.role);
+const isStaff = () => ['Staff','Admin'].includes(me?.role);
+
+/* Paginación: página actual, tamaño y tamaños permitidos por sección */
+const pg = {
+  catalog:   {page:1, size:12, sizes:[6,12,24,48]},
+  loans:     {page:1, size:10, sizes:[10,25,50]},
+  inventory: {page:1, size:10, sizes:[10,25,50]}
+};
+const resetPages = () => Object.values(pg).forEach(p => p.page = 1);
+
+/* ---------- Utilidades ---------- */
+function say(t, error=false){
+  const m = $('msg'); m.textContent = t; m.className = error ? 'err' : ''; m.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => m.style.display = 'none', error ? 6000 : 3500);
+}
+async function api(path, method='GET', body){
+  const r = await fetch('/api' + path, {method, credentials:'same-origin', headers: body ? {'Content-Type':'application/json'} : {}, body: body ? JSON.stringify(body) : undefined});
+  const d = r.status === 204 ? null : await r.json().catch(() => null);
+  if(!r.ok) throw Error(d?.error?.message || 'Ocurrió un error (' + r.status + ').');
+  return d;
+}
+async function run(fn, msg){ try{ await fn(); say(msg); await refresh() }catch(e){ say(e.message, true) } }
+async function login(){
+  await run(async () => { await api('/auth/login','POST',{username:$('username').value, password:$('password').value}); $('password').value=''; view=null; resetPages() }, 'Sesión iniciada correctamente.');
+}
+async function logout(){ view = null; await run(() => api('/auth/logout','POST'), 'Sesión cerrada.') }
+document.addEventListener('keydown', e => { if(e.key==='Enter' && !$('loginView').classList.contains('hidden') && ['username','password'].includes(document.activeElement.id)) login() });
+
+/* ---------- Iconos y navegación ---------- */
+const svg = d => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  grid: svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'),
+  cube: svg('<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/>'),
+  clip: svg('<path d="M9 3h6v3H9z"/><path d="M7 5H5v16h14V5h-2"/><path d="M9 12h6M9 16h6"/>'),
+  box:  svg('<path d="M3 4h18v5H3z"/><path d="M5 9v11h14V9"/><path d="M10 13h4"/>')
+};
+/* Icono por categoría (se muestra en la esfera de cada tarjeta del catálogo) */
+const CAT_ICON = {
+  'Computadora': svg('<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>'),
+  'Tablet':      svg('<rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M11 18.5h2"/>'),
+  'Cámara':      svg('<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+  'Proyector':   svg('<rect x="3" y="8" width="18" height="9" rx="2"/><circle cx="9" cy="12.5" r="2.5"/><path d="M15 11h3M15 14h3"/>'),
+  'Audio':       svg('<path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>'),
+  'Calculadora': svg('<rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>'),
+  'Electrónica': svg('<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/>'),
+  'Accesorio':   svg('<path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 01-12 0z"/><path d="M12 18v3"/>')
+};
+const catIcon = c => CAT_ICON[c] || ICON.cube;
+const views = () => isStaff()
+  ? [['summary','Resumen',ICON.grid],['catalog','Catálogo',ICON.cube],['loans','Préstamos',ICON.clip],['inventory','Inventario',ICON.box]]
+  : [['catalog','Catálogo',ICON.cube],['loans','Mis préstamos',ICON.clip]];
+
+function renderNav(){
+  $('nav').innerHTML = views().map(([id,label,ic]) =>
+    `<button class="nav-item ${id===view?'active':''}" onclick="go('${id}')" ${id===view?'aria-current="page"':''}><span class="orb">${ic}</span><span class="lbl">${label}</span></button>`).join('');
+}
+function showView(){
+  document.querySelectorAll('.view').forEach(s => s.classList.add('hidden'));
+  $('v-' + view).classList.remove('hidden');
+  $('pageTitle').textContent = views().find(v => v[0]===view)[1];
+}
+async function go(v){ view = v; renderNav(); showView(); await loaders[view]() }
+
+/* ---------- Paginador ---------- */
+function pageList(p, t){
+  if(t <= 7) return Array.from({length:t}, (_, i) => i + 1);
+  const s = new Set([1, t, p-1, p, p+1]);
+  if(p <= 3) [2,3,4].forEach(x => s.add(x));
+  if(p >= t-2) [t-1,t-2,t-3].forEach(x => s.add(x));
+  const a = [...s].filter(x => x>=1 && x<=t).sort((x,y) => x-y), out = [];
+  a.forEach((n,i) => { if(i && n - a[i-1] > 1) out.push('…'); out.push(n) });
+  return out;
+}
+function renderPager(id, key, d){
+  const el = $(id);
+  if(!d.totalCount){ el.classList.add('hidden'); el.innerHTML=''; return }
+  const {page, pageSize, totalCount, totalPages} = d;
+  const from = (page-1)*pageSize + 1, to = Math.min(page*pageSize, totalCount);
+  const nums = pageList(page, totalPages).map(n => n==='…' ? '<span class="gap">…</span>'
+    : `<button class="pg ${n===page?'cur':''}" ${n===page?'aria-current="page"':''} aria-label="Página ${n}" onclick="setPage('${key}',${n})">${n}</button>`).join('');
+  el.classList.remove('hidden');
+  el.innerHTML = `<div>Mostrando <b>${from}–${to}</b> de <b>${totalCount}</b></div>
+    <div class="pager-nav">
+      <button class="pg" ${page<=1?'disabled':''} aria-label="Página anterior" onclick="setPage('${key}',${page-1})">‹</button>${nums}
+      <button class="pg" ${page>=totalPages?'disabled':''} aria-label="Página siguiente" onclick="setPage('${key}',${page+1})">›</button>
+    </div>
+    <label class="pager-size">Por página
+      <select onchange="setSize('${key}',this.value)">${pg[key].sizes.map(n => `<option ${n===pageSize?'selected':''}>${n}</option>`).join('')}</select>
+    </label>`;
+}
+/* Si la página pedida ya no existe (p. ej. se borró el último elemento), vuelve a la última */
+function clamp(key, d, loader){
+  if(d.totalPages > 0 && d.page > d.totalPages){ pg[key].page = d.totalPages; loader(); return true }
+  return false;
+}
+const loaders = {summary:() => loadSummary(), catalog:() => loadCatalog(), loans:() => loadReservations(), inventory:() => loadInventory()};
+function setPage(key, n){ pg[key].page = n; loaders[key]() }
+function setSize(key, v){ pg[key].size = +v; pg[key].page = 1; loaders[key]() }
+function onSearch(){ clearTimeout(searchTimer); searchTimer = setTimeout(() => { pg.catalog.page = 1; loadCatalog() }, 250) }
+
+/* ---------- Catálogo ---------- */
+async function loadCatalog(){
+  try{
+    const q = new URLSearchParams({search:$('search').value, page:pg.catalog.page, pageSize:pg.catalog.size});
+    const d = await api('/items?' + q);
+    if(clamp('catalog', d, loadCatalog)) return;
+    $('catalogCards').innerHTML = d.items.length ? d.items.map(i => `
+      <article class="eq ${i.available?'':'off'}">
+        <div class="eq-top"><span class="eq-code">${esc(i.assetCode)}</span><span class="eq-orb">${catIcon(i.category)}</span></div>
+        <div class="eq-body">
+          <div class="eq-name">${esc(i.name)}</div>
+          <div class="eq-cat">${esc(i.category)}</div>
+          <div class="eq-foot">
+            <span class="status ${i.available?'available':'unavailable'}">${i.available?'Disponible':'No disponible'}</span>
+            ${isBorrower() && i.available ? `<button class="sm go" onclick="run(()=>api('/reservations','POST',{itemId:${i.id}}),'Solicitud registrada.')">Solicitar</button>` : ''}
+          </div>
+        </div>
+      </article>`).join('') : '<div class="empty" style="grid-column:1/-1">No hay equipos que coincidan.</div>';
+    renderPager('catalogPager', 'catalog', d);
+  }catch(e){ say(e.message, true) }
+}
+
+/* ---------- Préstamos ---------- */
+async function loadReservations(){
+  if(!me) return;
+  try{
+    $('reservationTitle').textContent = isBorrower() ? 'Mis solicitudes y préstamos' : 'Cola de préstamos';
+    const q = new URLSearchParams({page:pg.loans.page, pageSize:pg.loans.size});
+    const d = await api('/reservations?' + q);
+    if(clamp('loans', d, loadReservations)) return;
+    $('reservationRows').innerHTML = d.items.length ? d.items.map(r => {
+      let b = '';
+      if(isBorrower() && r.status==='Reserved') b = `<button class="secondary sm" onclick="run(()=>api('/reservations/${r.id}/cancel','POST'),'Solicitud cancelada.')">Cancelar</button>`;
+      if(isStaff() && r.status==='Reserved') b = `<button class="sm go" onclick="run(()=>api('/reservations/${r.id}/pickup','POST'),'Entrega registrada.')">Entregar</button>`;
+      if(isStaff() && r.status==='CheckedOut') b = `<button class="sm" onclick="run(()=>api('/reservations/${r.id}/return','POST'),'Devolución registrada.')">Devolver</button>`;
+      return `<tr><td>${r.id}</td><td>${esc(r.item)}<div class="hint">${esc(r.assetCode)}</div></td><td>${esc(r.student)}</td><td><span class="status st-${esc(r.status)}">${esc(STATUS[r.status] || r.status)}</span></td><td class="actions">${b}</td></tr>`;
+    }).join('') : '<tr><td colspan="5" class="empty">No hay préstamos registrados.</td></tr>';
+    renderPager('loansPager', 'loans', d);
+  }catch(e){ say(e.message, true) }
+}
+
+/* ---------- Resumen (personal) ---------- */
+async function loadSummary(){
+  try{
+    $('welcome').textContent = 'Hola, ' + me.displayName + '. Control centralizado del inventario y los préstamos del campus.';
+    const d = await api('/dashboard');
+    $('dashboard').innerHTML = [['Equipos',d.totalItems],['Disponibles',d.availableItems],['Prestados',d.checkedOutItems],['Reservados',d.reservedItems],['Mantenimiento',d.maintenanceItems],['Usuarios',d.totalUsers]]
+      .map(x => `<div class="stat"><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join('');
+  }catch(e){ say(e.message, true) }
+}
+
+/* ---------- Inventario (personal) ---------- */
+async function loadInventory(){
+  if(!isStaff()) return;
+  try{
+    const q = new URLSearchParams({page:pg.inventory.page, pageSize:pg.inventory.size});
+    const d = await api('/inventory?' + q);
+    if(clamp('inventory', d, loadInventory)) return;
+    inventory = d.items;
+    $('inventoryRows').innerHTML = inventory.length ? inventory.map(i => `<tr><td>${esc(i.assetCode)}</td><td>${esc(i.name)}<div class="hint">${esc(i.category)}</div></td><td>${esc(i.brand)} ${esc(i.model)}</td><td>${esc(i.serialNumber)}</td><td>${esc(COND[i.condition] || i.condition)}</td><td>${esc(i.location)}</td><td><span class="status ${i.available?'available':'unavailable'}">${i.inMaintenance?'Mantenimiento':i.available?'Disponible':'En préstamo'}</span></td><td class="actions"><button class="secondary sm" onclick="editItem(${i.id})">Editar</button><button class="danger sm" onclick="deleteItem(${i.id})">Eliminar</button></td></tr>`).join('')
+      : '<tr><td colspan="8" class="empty">El inventario está vacío.</td></tr>';
+    renderPager('inventoryPager', 'inventory', d);
+  }catch(e){ say(e.message, true) }
+}
+function newItem(){ $('itemForm').classList.remove('hidden'); $('itemForm').reset(); $('itemId').value=''; $('location').value='Mostrador de Préstamos del Campus'; $('condition').value='Good'; $('assetCode').focus() }
+function closeForm(){ $('itemForm').classList.add('hidden') }
+function editItem(id){
+  const i = inventory.find(x => x.id === id); if(!i) return;
+  $('itemForm').classList.remove('hidden');
+  $('itemId').value=i.id; $('assetCode').value=i.assetCode; $('itemName').value=i.name; $('category').value=i.category; $('condition').value=i.condition;
+  $('brand').value=i.brand; $('model').value=i.model; $('serial').value=i.serialNumber; $('location').value=i.location; $('description').value=i.description; $('maintenance').checked=i.inMaintenance;
+  $('itemForm').scrollIntoView({behavior:'smooth', block:'center'});
+}
+async function saveItem(e){
+  e.preventDefault();
+  const body = {assetCode:$('assetCode').value, name:$('itemName').value, category:$('category').value, description:$('description').value, brand:$('brand').value, model:$('model').value, serialNumber:$('serial').value, location:$('location').value, condition:$('condition').value, inMaintenance:$('maintenance').checked};
+  const id = $('itemId').value;
+  await run(async () => { await api(id ? '/inventory/' + id : '/inventory', id ? 'PUT' : 'POST', body); closeForm() }, id ? 'Equipo actualizado.' : 'Equipo añadido al inventario.');
+}
+async function deleteItem(id){
+  if(!confirm('¿Eliminar este equipo? Los equipos con historial de préstamos no se pueden eliminar.')) return;
+  await run(() => api('/inventory/' + id, 'DELETE'), 'Equipo eliminado.');
+}
+
+/* ---------- Arranque / sesión ---------- */
+async function refresh(){
+  try{ me = await api('/me') }catch{ me = null }
+  if(!me){
+    $('loginView').classList.remove('hidden'); $('appView').classList.add('hidden'); view = null; resetPages(); return;
+  }
+  $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden');
+  $('avatar').textContent = (me.displayName || '?').trim().charAt(0).toUpperCase();
+  $('whoName').textContent = me.displayName; $('whoRole').textContent = ROLE[me.role] || me.role;
+  const allowed = views().map(v => v[0]);
+  if(!allowed.includes(view)) view = allowed[0];
+  renderNav(); showView(); await loaders[view]();
+}
+refresh();
+</script>
+</body>
+</html>

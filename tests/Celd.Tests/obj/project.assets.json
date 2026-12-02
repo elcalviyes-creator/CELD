@@ -2055,11 +2055,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\elian\\Downloads\\celd-layered-updated-faculty-cancel (1)\\celd-layered\\tests\\Celd.Tests\\Celd.Tests.csproj",
+      "projectUniqueName": "C:\\Users\\elian\\Downloads\\CELD\\tests\\Celd.Tests\\Celd.Tests.csproj",
       "projectName": "Celd.Tests",
-      "projectPath": "C:\\Users\\elian\\Downloads\\celd-layered-updated-faculty-cancel (1)\\celd-layered\\tests\\Celd.Tests\\Celd.Tests.csproj",
+      "projectPath": "C:\\Users\\elian\\Downloads\\CELD\\tests\\Celd.Tests\\Celd.Tests.csproj",
       "packagesPath": "C:\\Users\\elian\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\elian\\Downloads\\celd-layered-updated-faculty-cancel (1)\\celd-layered\\tests\\Celd.Tests\\obj\\",
+      "outputPath": "C:\\Users\\elian\\Downloads\\CELD\\tests\\Celd.Tests\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
@@ -2081,14 +2081,14 @@
           "framework": "net8.0",
           "targetAlias": "net8.0",
           "projectReferences": {
-            "C:\\Users\\elian\\Downloads\\celd-layered-updated-faculty-cancel (1)\\celd-layered\\src\\Celd.Application\\Celd.Application.csproj": {
-              "projectPath": "C:\\Users\\elian\\Downloads\\celd-layered-updated-faculty-cancel (1)\\celd-layered\\src\\Celd.Application\\Celd.Application.csproj"
+            "C:\\Users\\elian\\Downloads\\CELD\\src\\Celd.Application\\Celd.Application.csproj": {
+              "projectPath": "C:\\Users\\elian\\Downloads\\CELD\\src\\Celd.Application\\Celd.Application.csproj"
             },
-            "C:\\Users\\elian\\Downloads\\celd-layered-updated-faculty-cancel (1)\\celd-layered\\src\\Celd.Domain\\Celd.Domain.csproj": {
-              "projectPath": "C:\\Users\\elian\\Downloads\\celd-layered-updated-faculty-cancel (1)\\celd-layered\\src\\Celd.Domain\\Celd.Domain.csproj"
+            "C:\\Users\\elian\\Downloads\\CELD\\src\\Celd.Domain\\Celd.Domain.csproj": {
+              "projectPath": "C:\\Users\\elian\\Downloads\\CELD\\src\\Celd.Domain\\Celd.Domain.csproj"
             },
-            "C:\\Users\\elian\\Downloads\\celd-layered-updated-faculty-cancel (1)\\celd-layered\\src\\Celd.Infrastructure\\Celd.Infrastructure.csproj": {
-              "projectPath": "C:\\Users\\elian\\Downloads\\celd-layered-updated-faculty-cancel (1)\\celd-layered\\src\\Celd.Infrastructure\\Celd.Infrastructure.csproj"
+            "C:\\Users\\elian\\Downloads\\CELD\\src\\Celd.Infrastructure\\Celd.Infrastructure.csproj": {
+              "projectPath": "C:\\Users\\elian\\Downloads\\CELD\\src\\Celd.Infrastructure\\Celd.Infrastructure.csproj"
             }
           }
         }

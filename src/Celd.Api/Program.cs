@@ -56,14 +56,14 @@ app.MapPost("/api/auth/logout", async (HttpContext ctx) => { await ctx.SignOutAs
 app.MapGet("/api/me", (ClaimsPrincipal u) => { var a = Me(u); return Results.Ok(new { DisplayName = a.Name, a.Role }); }).RequireAuthorization();
 
 // ---- Catálogo (público) ----
-app.MapGet("/api/items", async (CatalogService s, string? search, string? category) => Results.Ok(await s.SearchAsync(search, category)));
+app.MapGet("/api/items", async (CatalogService s, string? search, string? category, int? page, int? pageSize) => Results.Ok(await s.SearchAsync(search, category, page, pageSize)));
 app.MapGet("/api/items/{id:int}", async (int id, CatalogService s) => Results.Ok(await s.GetAsync(id)));
 
 // ---- Reservas (los roles se validan en la API Y en el servicio de aplicación) ----
 var res = app.MapGroup("/api/reservations").RequireAuthorization();
 res.MapPost("/", async (ReserveBody b, ClaimsPrincipal u, ReservationService s) =>
 { var r = await s.ReserveAsync(Me(u), b.ItemId); return Results.Created($"/api/reservations/{r.Id}", r); }).RequireAuthorization(p => p.RequireRole(Roles.Student, Roles.Faculty));
-res.MapGet("/", async (ClaimsPrincipal u, ReservationService s, Status? status) => Results.Ok(await s.ListAsync(Me(u), status)));
+res.MapGet("/", async (ClaimsPrincipal u, ReservationService s, Status? status, int? page, int? pageSize) => Results.Ok(await s.ListAsync(Me(u), status, page, pageSize)));
 res.MapGet("/{id:int}", async (int id, ClaimsPrincipal u, ReservationService s) => Results.Ok(await s.GetAsync(Me(u), id)));
 res.MapPost("/{id:int}/cancel", async (int id, ClaimsPrincipal u, ReservationService s) => Results.Ok(await s.CancelAsync(Me(u), id))).RequireAuthorization(p => p.RequireRole(Roles.Student, Roles.Faculty));
 res.MapPost("/{id:int}/pickup", async (int id, ClaimsPrincipal u, ReservationService s) => Results.Ok(await s.PickupAsync(Me(u), id))).RequireAuthorization(p => p.RequireRole(Roles.Staff));
@@ -71,7 +71,7 @@ res.MapPost("/{id:int}/return", async (int id, ClaimsPrincipal u, ReservationSer
 
 // ---- Administración del inventario y dashboard (Staff/Admin) ----
 var inventory = app.MapGroup("/api/inventory").RequireAuthorization(p => p.RequireRole(Roles.Staff, Roles.Admin));
-inventory.MapGet("/", async (ClaimsPrincipal u, InventoryService s) => Results.Ok(await s.ListAsync(Me(u))));
+inventory.MapGet("/", async (ClaimsPrincipal u, InventoryService s, int? page, int? pageSize) => Results.Ok(await s.ListAsync(Me(u), page, pageSize)));
 inventory.MapPost("/", async (ItemWriteRequest body, ClaimsPrincipal u, InventoryService s) => Results.Created("/api/inventory", await s.CreateAsync(Me(u), body)));
 inventory.MapPut("/{id:int}", async (int id, ItemWriteRequest body, ClaimsPrincipal u, InventoryService s) => Results.Ok(await s.UpdateAsync(Me(u), id, body)));
 inventory.MapDelete("/{id:int}", async (int id, ClaimsPrincipal u, InventoryService s) => { await s.DeleteAsync(Me(u), id); return Results.NoContent(); });

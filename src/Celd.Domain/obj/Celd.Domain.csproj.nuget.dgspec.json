@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\elian\\Downloads\\celd-layered-updated-faculty-cancel (1)\\celd-layered\\src\\Celd.Domain\\Celd.Domain.csproj": {}
+    "C:\\Users\\elian\\Downloads\\CELD\\src\\Celd.Domain\\Celd.Domain.csproj": {}
   },
   "projects": {
-    "C:\\Users\\elian\\Downloads\\celd-layered-updated-faculty-cancel (1)\\celd-layered\\src\\Celd.Domain\\Celd.Domain.csproj": {
+    "C:\\Users\\elian\\Downloads\\CELD\\src\\Celd.Domain\\Celd.Domain.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\elian\\Downloads\\celd-layered-updated-faculty-cancel (1)\\celd-layered\\src\\Celd.Domain\\Celd.Domain.csproj",
+        "projectUniqueName": "C:\\Users\\elian\\Downloads\\CELD\\src\\Celd.Domain\\Celd.Domain.csproj",
         "projectName": "Celd.Domain",
-        "projectPath": "C:\\Users\\elian\\Downloads\\celd-layered-updated-faculty-cancel (1)\\celd-layered\\src\\Celd.Domain\\Celd.Domain.csproj",
+        "projectPath": "C:\\Users\\elian\\Downloads\\CELD\\src\\Celd.Domain\\Celd.Domain.csproj",
         "packagesPath": "C:\\Users\\elian\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\elian\\Downloads\\celd-layered-updated-faculty-cancel (1)\\celd-layered\\src\\Celd.Domain\\obj\\",
+        "outputPath": "C:\\Users\\elian\\Downloads\\CELD\\src\\Celd.Domain\\obj\\",
         "projectStyle": "PackageReference",
         "fallbackFolders": [
           "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"

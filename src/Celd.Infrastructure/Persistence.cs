@@ -45,12 +45,23 @@ public class ItemRepository(CeldDbContext db) : EfRepository<Item>(db), IItemRep
     private IQueryable<ItemAvailability> WithAvailability(IQueryable<Item> q) => q.Select(i => new ItemAvailability(i,
         !i.InMaintenance && !Db.Reservations.Any(r => r.ItemId == i.Id && (r.Status == Status.Reserved || r.Status == Status.CheckedOut))));
 
-    public async Task<IReadOnlyList<ItemAvailability>> SearchAsync(string? search, string? category, CancellationToken ct = default)
+    public async Task<PagedResult<ItemAvailability>> SearchAsync(string? search, string? category, int page, int pageSize, CancellationToken ct = default)
     {
         var q = Db.Items.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(search)) q = q.Where(i => EF.Functions.Like(i.Name, $"%{search}%"));
         if (!string.IsNullOrWhiteSpace(category)) q = q.Where(i => i.Category == category);
-        return await WithAvailability(q.OrderBy(i => i.Name)).ToListAsync(ct);
+        return await PageAsync(q.OrderBy(i => i.Name).ThenBy(i => i.Id), page, pageSize, ct);   // Id desempata: el orden es estable entre páginas
+    }
+
+    public Task<PagedResult<ItemAvailability>> ListPagedAsync(int page, int pageSize, CancellationToken ct = default) =>
+        PageAsync(Db.Items.AsNoTracking().OrderBy(i => i.Category).ThenBy(i => i.Name).ThenBy(i => i.Id), page, pageSize, ct);
+
+    // La paginación se hace en la base de datos (COUNT + OFFSET/LIMIT), no en memoria.
+    private async Task<PagedResult<ItemAvailability>> PageAsync(IOrderedQueryable<Item> ordered, int page, int pageSize, CancellationToken ct)
+    {
+        var total = await ordered.CountAsync(ct);
+        var rows = await WithAvailability(ordered.Skip((page - 1) * pageSize).Take(pageSize)).ToListAsync(ct);
+        return new PagedResult<ItemAvailability>(rows, page, pageSize, total);
     }
 
     public Task<ItemAvailability?> GetWithAvailabilityAsync(int id, CancellationToken ct = default) =>
@@ -77,6 +88,18 @@ public class ReservationRepository(CeldDbContext db) : EfRepository<Reservation>
         if (studentId is not null) q = q.Where(r => r.StudentId == studentId);
         if (status is not null) q = q.Where(r => r.Status == status);
         return await q.OrderByDescending(r => r.CreatedAtUtc).ToListAsync(ct);
+    }
+
+    public async Task<PagedResult<Reservation>> ListPagedAsync(int? studentId, Status? status, int page, int pageSize, CancellationToken ct = default)
+    {
+        var q = Db.Reservations.AsQueryable();
+        if (studentId is not null) q = q.Where(r => r.StudentId == studentId);
+        if (status is not null) q = q.Where(r => r.Status == status);
+        var total = await q.CountAsync(ct);
+        var rows = await q.Include(r => r.Item).Include(r => r.Student)
+            .OrderByDescending(r => r.CreatedAtUtc).ThenByDescending(r => r.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        return new PagedResult<Reservation>(rows, page, pageSize, total);
     }
 }
 
