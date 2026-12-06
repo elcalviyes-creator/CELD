@@ -23,6 +23,16 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     o.Cookie.SecurePolicy = isDev ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;   // en producción solo viaja por HTTPS
     o.ExpireTimeSpan = TimeSpan.FromHours(8); o.SlidingExpiration = true;
     o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
+    // Una cookie de una sesión ya cerrada se rechaza aunque no haya vencido (FR-AUT-002)
+    o.Events.OnValidatePrincipal = async c =>
+    {
+        var sid = c.Principal?.FindFirstValue("sid");
+        if (sid is null || await c.HttpContext.RequestServices.GetRequiredService<SessionRevocationStore>().IsRevokedAsync(sid))
+        {
+            c.RejectPrincipal();
+            await c.HttpContext.SignOutAsync();
+        }
+    };
     o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; };
 });
 builder.Services.AddAuthorization();
@@ -39,7 +49,12 @@ builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("Security:LoginPermitLimit", 5),   // configurable para poder probarlo
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
     o.OnRejected = async (c, ct) => await c.HttpContext.Response.WriteAsJsonAsync(
         new { error = new { code = "too_many_requests", message = "Demasiados intentos de inicio de sesión. Espera un minuto e inténtalo de nuevo." } }, ct);
 });
@@ -58,6 +73,25 @@ app.Use(async (ctx, next) =>
     h["X-Frame-Options"] = "DENY";
     h["Referrer-Policy"] = "no-referrer";
     h["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+    if (ctx.Request.Path.StartsWithSegments("/api")) h["Cache-Control"] = "no-store";   // datos personales: no se guardan en caché
+    await next();
+});
+
+// Defensa en profundidad contra CSRF (además de SameSite=Strict): una petición que cambia estado
+// y viene de otro sitio (cabecera Origin distinta al host) se rechaza antes de llegar a la lógica.
+app.Use(async (ctx, next) =>
+{
+    var m = ctx.Request.Method;
+    var cambiaEstado = HttpMethods.IsPost(m) || HttpMethods.IsPut(m) || HttpMethods.IsDelete(m) || HttpMethods.IsPatch(m);
+    if (cambiaEstado && ctx.Request.Path.StartsWithSegments("/api")
+        && ctx.Request.Headers.Origin.ToString() is { Length: > 0 } origin
+        && (!Uri.TryCreate(origin, UriKind.Absolute, out var o)
+            || !string.Equals(o.Authority, ctx.Request.Host.Value, StringComparison.OrdinalIgnoreCase)))
+    {
+        ctx.Response.StatusCode = 403;
+        await ctx.Response.WriteAsJsonAsync(new { error = new { code = "forbidden_origin", message = "Solicitud rechazada: origen no permitido." } });
+        return;
+    }
     await next();
 });
 
@@ -78,6 +112,12 @@ app.Use(async (ctx, next) =>
         ctx.Response.StatusCode = status;
         await ctx.Response.WriteAsJsonAsync(new { error = new { code, message = ex.Message } });
     }
+    catch (BadHttpRequestException) when (!ctx.Response.HasStarted)
+    {
+        // JSON mal formado o parámetros inválidos: es un error del cliente (400), no del servidor (500)
+        ctx.Response.StatusCode = 400;
+        await ctx.Response.WriteAsJsonAsync(new { error = new { code = "bad_request", message = "La solicitud no es válida." } });
+    }
     catch (Exception ex) when (!ctx.Response.HasStarted)
     {
         // Error inesperado: se registra el detalle en el servidor y el cliente solo recibe un mensaje genérico
@@ -87,6 +127,11 @@ app.Use(async (ctx, next) =>
     }
 });
 app.UseDefaultFiles(); app.UseStaticFiles();
+// El cliente React se compila aparte (client/). Si falta, se explica en lugar de mostrar una página en blanco.
+if (!File.Exists(Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "index.html")))
+    app.MapGet("/", () => Results.Content(
+        "<h1>CELD</h1><p>La API está funcionando, pero falta compilar el cliente React:</p><pre>cd client\nnpm ci\nnpm run build</pre>",
+        "text/html; charset=utf-8"));
 app.UseAuthentication(); app.UseAuthorization();
 app.UseRateLimiter();
 
@@ -105,17 +150,23 @@ static Actor Me(ClaimsPrincipal u) => new(int.Parse(u.FindFirstValue(ClaimTypes.
 app.MapPost("/api/auth/login", async (LoginRequest req, AuthService auth, HttpContext ctx) =>
 {
     var u = await auth.LoginAsync(req);
-    var id = new ClaimsIdentity([new(ClaimTypes.NameIdentifier, u.Id.ToString()), new(ClaimTypes.Name, u.DisplayName), new(ClaimTypes.Role, u.Role)],
+    var id = new ClaimsIdentity([new(ClaimTypes.NameIdentifier, u.Id.ToString()), new(ClaimTypes.Name, u.DisplayName), new(ClaimTypes.Role, u.Role), new("sid", Guid.NewGuid().ToString("N"))],
         CookieAuthenticationDefaults.AuthenticationScheme);
     await ctx.SignInAsync(new ClaimsPrincipal(id));
     return Results.Ok(new { u.DisplayName, u.Role });
 }).RequireRateLimiting("login");
-app.MapPost("/api/auth/logout", async (HttpContext ctx) => { await ctx.SignOutAsync(); return Results.NoContent(); }).RequireAuthorization();
+app.MapPost("/api/auth/logout", async (HttpContext ctx, SessionRevocationStore sessions) =>
+{
+    if (ctx.User.FindFirstValue("sid") is { } sid) await sessions.RevokeAsync(sid, DateTime.UtcNow.AddHours(9));   // más que la vida máxima de la cookie
+    await ctx.SignOutAsync();
+    return Results.NoContent();
+}).RequireAuthorization();
 app.MapGet("/api/me", (ClaimsPrincipal u) => { var a = Me(u); return Results.Ok(new { DisplayName = a.Name, a.Role }); }).RequireAuthorization();
 
 // ---- Catálogo (público) ----
 app.MapGet("/api/items", async (CatalogService s, string? search, string? category, int? page, int? pageSize) => Results.Ok(await s.SearchAsync(search, category, page, pageSize)));
 app.MapGet("/api/items/{id:int}", async (int id, CatalogService s) => Results.Ok(await s.GetAsync(id)));
+app.MapGet("/api/categories", async (CatalogService s) => Results.Ok(await s.CategoriesAsync()));
 
 // ---- Reservas (los roles se validan en la API Y en el servicio de aplicación) ----
 var res = app.MapGroup("/api/reservations").RequireAuthorization();

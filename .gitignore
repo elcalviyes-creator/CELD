@@ -8,3 +8,5 @@ obj/
 *.db-wal
 .env
 TestResults/
+src/Celd.Api/wwwroot/
+node_modules/

@@ -4,17 +4,22 @@ namespace Celd.Application;
 
 public class AuthService(IUserRepository users, IPasswordHasher hasher)
 {
+    private static string? _dummyHash;
     public async Task<UserDto> LoginAsync(LoginRequest req, CancellationToken ct = default)
     {
         var u = await users.GetByUsernameAsync(req.Username ?? "", ct);
+        // Si el usuario no existe se verifica igual contra un hash de relleno: la respuesta tarda lo mismo
+        // y no permite adivinar qué usuarios existen midiendo el tiempo (enumeración de cuentas).
+        var ok = hasher.Verify(u?.PasswordHash ?? (_dummyHash ??= hasher.Hash(Guid.NewGuid().ToString())), req.Password ?? "");
         // Mensaje genérico: no revela qué credencial falló (FR-AUT-001)
-        if (u is null || !hasher.Verify(u.PasswordHash, req.Password ?? "")) throw new UnauthorizedException("Credenciales inválidas.");
+        if (u is null || !ok) throw new UnauthorizedException("Credenciales inválidas.");
         return new UserDto(u.Id, u.DisplayName, u.Role);
     }
 }
 
 public class CatalogService(IItemRepository items)
 {
+    public Task<IReadOnlyList<string>> CategoriesAsync(CancellationToken ct = default) => items.ListCategoriesAsync(ct);
     public async Task<PageDto<ItemDto>> SearchAsync(string? search, string? category, int? page = null, int? pageSize = null, CancellationToken ct = default)
     {
         var (p, size) = Paging.Normalize(page, pageSize);
@@ -34,7 +39,8 @@ public class ReservationService(IItemRepository items, IReservationRepository re
     public async Task<ReservationResult> ReserveAsync(Actor a, int itemId, CancellationToken ct = default)
     {
         RequireBorrower(a);
-        _ = await items.GetByIdAsync(itemId, ct) ?? throw new NotFoundException("Equipo no encontrado.");
+        var item = await items.GetByIdAsync(itemId, ct) ?? throw new NotFoundException("Equipo no encontrado.");
+        if (item.InMaintenance) throw new ConflictException("El equipo está en mantenimiento y no se puede reservar.");   // coherente con lo que muestra el catálogo
         if (await reservations.HasActiveForItemAsync(itemId, ct)) throw new ConflictException("El equipo no está disponible.");
         var r = Reservation.Create(itemId, a.Id, clock.GetUtcNow().UtcDateTime);
         await reservations.AddAsync(r, ct);

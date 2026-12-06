@@ -8,9 +8,11 @@ public class CeldDbContext(DbContextOptions<CeldDbContext> o) : DbContext(o)
     public DbSet<User> Users => Set<User>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
     public DbSet<HistoryEvent> History => Set<HistoryEvent>();
+    public DbSet<RevokedSession> RevokedSessions => Set<RevokedSession>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<RevokedSession>().HasKey(r => r.Sid);
         b.Entity<Item>().HasIndex(i => i.AssetCode).IsUnique();
         b.Entity<Item>().HasIndex(i => i.Category);
         b.Entity<Item>().Property(i => i.Condition).HasMaxLength(20);
@@ -29,7 +31,19 @@ public class EfUnitOfWork(CeldDbContext db) : IUnitOfWork
         try { await db.SaveChangesAsync(ct); }
         // La capa de infraestructura traduce errores de EF a excepciones del dominio: las capas superiores no conocen EF.
         catch (DbUpdateConcurrencyException) { throw new ConflictException("El recurso cambió mientras se procesaba la acción."); }
-        catch (DbUpdateException) { throw new ConflictException("El equipo ya tiene una reserva activa."); }
+        // Solo las violaciones de unicidad conocidas son conflictos de negocio. Cualquier otro fallo de la base
+        // (conexión, clave foránea, etc.) se deja subir: la API lo registra y responde un 500 genérico.
+        catch (DbUpdateException ex) when (Viola(ex, "IX_Reservations_ItemId", "Reservations.ItemId"))
+        { throw new ConflictException("El equipo ya tiene una reserva activa."); }
+        catch (DbUpdateException ex) when (Viola(ex, "IX_Items_AssetCode", "Items.AssetCode"))
+        { throw new ConflictException("Ya existe un equipo con ese código de activo."); }
+    }
+
+    // PostgreSQL nombra el índice ("IX_Reservations_ItemId"); SQLite nombra tabla.columna ("Reservations.ItemId").
+    private static bool Viola(DbUpdateException ex, string indice, string columna)
+    {
+        var m = ex.InnerException?.Message ?? ex.Message;
+        return m.Contains(indice, StringComparison.Ordinal) || m.Contains(columna, StringComparison.Ordinal);
     }
 }
 
@@ -52,6 +66,9 @@ public class ItemRepository(CeldDbContext db) : EfRepository<Item>(db), IItemRep
         if (!string.IsNullOrWhiteSpace(category)) q = q.Where(i => i.Category == category);
         return await PageAsync(q.OrderBy(i => i.Name).ThenBy(i => i.Id), page, pageSize, ct);   // Id desempata: el orden es estable entre páginas
     }
+
+    public async Task<IReadOnlyList<string>> ListCategoriesAsync(CancellationToken ct = default) =>
+        await Db.Items.AsNoTracking().Select(i => i.Category).Distinct().OrderBy(c => c).ToListAsync(ct);
 
     public Task<PagedResult<ItemAvailability>> ListPagedAsync(int page, int pageSize, CancellationToken ct = default) =>
         PageAsync(Db.Items.AsNoTracking().OrderBy(i => i.Category).ThenBy(i => i.Name).ThenBy(i => i.Id), page, pageSize, ct);

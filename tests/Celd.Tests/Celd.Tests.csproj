@@ -6,10 +6,12 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.11" />
     <PackageReference Include="Microsoft.Extensions.Configuration" Version="8.0.0" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.11" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Celd.Domain\Celd.Domain.csproj" />
     <ProjectReference Include="..\..\src\Celd.Application\Celd.Application.csproj" />
     <ProjectReference Include="..\..\src\Celd.Infrastructure\Celd.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Celd.Api\Celd.Api.csproj" />
   </ItemGroup>
 </Project>
