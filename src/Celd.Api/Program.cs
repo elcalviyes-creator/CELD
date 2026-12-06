@@ -39,7 +39,12 @@ builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("Security:LoginPermitLimit", 5),   // configurable para poder probarlo
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
     o.OnRejected = async (c, ct) => await c.HttpContext.Response.WriteAsJsonAsync(
         new { error = new { code = "too_many_requests", message = "Demasiados intentos de inicio de sesión. Espera un minuto e inténtalo de nuevo." } }, ct);
 });
@@ -58,6 +63,25 @@ app.Use(async (ctx, next) =>
     h["X-Frame-Options"] = "DENY";
     h["Referrer-Policy"] = "no-referrer";
     h["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+    if (ctx.Request.Path.StartsWithSegments("/api")) h["Cache-Control"] = "no-store";   // datos personales: no se guardan en caché
+    await next();
+});
+
+// Defensa en profundidad contra CSRF (además de SameSite=Strict): una petición que cambia estado
+// y viene de otro sitio (cabecera Origin distinta al host) se rechaza antes de llegar a la lógica.
+app.Use(async (ctx, next) =>
+{
+    var m = ctx.Request.Method;
+    var cambiaEstado = HttpMethods.IsPost(m) || HttpMethods.IsPut(m) || HttpMethods.IsDelete(m) || HttpMethods.IsPatch(m);
+    if (cambiaEstado && ctx.Request.Path.StartsWithSegments("/api")
+        && ctx.Request.Headers.Origin.ToString() is { Length: > 0 } origin
+        && (!Uri.TryCreate(origin, UriKind.Absolute, out var o)
+            || !string.Equals(o.Authority, ctx.Request.Host.Value, StringComparison.OrdinalIgnoreCase)))
+    {
+        ctx.Response.StatusCode = 403;
+        await ctx.Response.WriteAsJsonAsync(new { error = new { code = "forbidden_origin", message = "Solicitud rechazada: origen no permitido." } });
+        return;
+    }
     await next();
 });
 
@@ -77,6 +101,12 @@ app.Use(async (ctx, next) =>
         };
         ctx.Response.StatusCode = status;
         await ctx.Response.WriteAsJsonAsync(new { error = new { code, message = ex.Message } });
+    }
+    catch (BadHttpRequestException) when (!ctx.Response.HasStarted)
+    {
+        // JSON mal formado o parámetros inválidos: es un error del cliente (400), no del servidor (500)
+        ctx.Response.StatusCode = 400;
+        await ctx.Response.WriteAsJsonAsync(new { error = new { code = "bad_request", message = "La solicitud no es válida." } });
     }
     catch (Exception ex) when (!ctx.Response.HasStarted)
     {

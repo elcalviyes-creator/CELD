@@ -1,0 +1,226 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Celd.Infrastructure;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Xunit;
+using Xunit.Abstractions;
+namespace Celd.Tests;
+
+/// <summary>
+/// Levanta la aplicación real (middleware, cookies, autorización, PostgreSQL) en memoria.
+/// Cada fábrica usa su propia base de datos temporal, que se borra al terminar.
+/// </summary>
+public class CeldAppFactory : WebApplicationFactory<Program>
+{
+    public const string Password = "Prueba-Http-123!";
+    private readonly string _cs;
+    private readonly int _loginLimit;
+
+    public CeldAppFactory() : this(1000) { }
+    protected CeldAppFactory(int loginLimit)
+    {
+        _loginLimit = loginLimit;
+        var baseCs = Environment.GetEnvironmentVariable("CELD_TEST_POSTGRES") ?? "Host=localhost;Database=celd";
+        _cs = new NpgsqlConnectionStringBuilder(baseCs) { Database = $"celd_http_{Guid.NewGuid():N}" }.ConnectionString;
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Development");                      // HTTP sin TLS en la prueba: la cookie no exige Secure
+        builder.UseSetting("ConnectionStrings:Default", _cs);
+        builder.UseSetting("Seed:Password", Password);
+        builder.UseSetting("Security:LoginPermitLimit", _loginLimit.ToString());
+    }
+
+    public async Task<HttpClient> LoginAsync(string user)
+    {
+        var c = CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        var r = await c.PostAsJsonAsync("/api/auth/login", new { username = user, password = Password });
+        r.EnsureSuccessStatusCode();
+        return c;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            try { using var scope = Services.CreateScope(); scope.ServiceProvider.GetRequiredService<CeldDbContext>().Database.EnsureDeleted(); } catch { }
+        base.Dispose(disposing);
+    }
+}
+
+public class RateLimitedAppFactory() : CeldAppFactory(loginLimit: 3);
+
+/// <summary>Crea la fábrica solo si hay PostgreSQL de pruebas; si no, las pruebas se omiten.</summary>
+public class AppFixture<T> : IDisposable where T : CeldAppFactory, new()
+{
+    public T? App { get; } = string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CELD_TEST_POSTGRES")) ? null : new T();
+    public void Dispose() => App?.Dispose();
+}
+
+public class HttpEndToEndTests(AppFixture<CeldAppFactory> fx) : IClassFixture<AppFixture<CeldAppFactory>>
+{
+    private CeldAppFactory App => fx.App!;
+
+    private static async Task<int> PrimerEquipoDisponibleAsync(HttpClient c, int saltar = 0)
+    {
+        var page = await c.GetFromJsonAsync<JsonElement>("/api/items?pageSize=50");
+        return page.GetProperty("items").EnumerateArray()
+            .Where(i => i.GetProperty("available").GetBoolean())
+            .Skip(saltar).First().GetProperty("id").GetInt32();
+    }
+
+    [PostgresFact] public async Task Flujo_completo_por_HTTP_reservar_entregar_devolver_con_historial()
+    {
+        var alice = await App.LoginAsync("alice");
+        var sam = await App.LoginAsync("sam");
+        var itemId = await PrimerEquipoDisponibleAsync(alice);
+
+        var creada = await alice.PostAsJsonAsync("/api/reservations", new { itemId });
+        Assert.Equal(HttpStatusCode.Created, creada.StatusCode);
+        var id = (await creada.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+
+        Assert.Equal(HttpStatusCode.OK, (await sam.PostAsync($"/api/reservations/{id}/pickup", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await sam.PostAsync($"/api/reservations/{id}/return", null)).StatusCode);
+
+        var detalle = await alice.GetFromJsonAsync<JsonElement>($"/api/reservations/{id}");
+        Assert.Equal("Returned", detalle.GetProperty("status").GetString());
+        Assert.Equal(3, detalle.GetProperty("history").GetArrayLength());   // Reservado, Prestado, Devuelto
+
+        // Repetir una transición ya hecha se rechaza y no agrega historial
+        Assert.Equal(HttpStatusCode.Conflict, (await sam.PostAsync($"/api/reservations/{id}/return", null)).StatusCode);
+        var otraVez = await alice.GetFromJsonAsync<JsonElement>($"/api/reservations/{id}");
+        Assert.Equal(3, otraVez.GetProperty("history").GetArrayLength());
+    }
+
+    [PostgresFact] public async Task Sin_sesion_las_operaciones_protegidas_responden_401()
+    {
+        var anon = App.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync("/api/reservations")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync("/api/inventory")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.PostAsJsonAsync("/api/reservations", new { itemId = 1 })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await anon.GetAsync("/api/items")).StatusCode);   // el catálogo es público
+    }
+
+    [PostgresFact] public async Task Un_estudiante_no_puede_hacer_operaciones_de_personal_403()
+    {
+        var alice = await App.LoginAsync("alice");
+        Assert.Equal(HttpStatusCode.Forbidden, (await alice.GetAsync("/api/inventory")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await alice.GetAsync("/api/dashboard")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await alice.PostAsync("/api/reservations/1/pickup", null)).StatusCode);
+    }
+
+    [PostgresFact] public async Task GetMyReservation_y_la_vista_de_personal_devuelven_conjuntos_distintos()
+    {
+        var alice = await App.LoginAsync("alice");
+        var bob = await App.LoginAsync("bob");
+        var sam = await App.LoginAsync("sam");
+        var itemId = await PrimerEquipoDisponibleAsync(alice, saltar: 1);
+        var r = await alice.PostAsJsonAsync("/api/reservations", new { itemId });
+        var id = (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await bob.GetAsync($"/api/reservations/{id}")).StatusCode);   // ajena: 404, no revela que existe
+        Assert.Equal(HttpStatusCode.OK, (await sam.GetAsync($"/api/reservations/{id}")).StatusCode);
+
+        var deAlice = (await alice.GetFromJsonAsync<JsonElement>("/api/reservations?pageSize=50")).GetProperty("totalCount").GetInt32();
+        var todas = (await sam.GetFromJsonAsync<JsonElement>("/api/reservations?pageSize=50")).GetProperty("totalCount").GetInt32();
+        Assert.True(todas > deAlice);
+    }
+
+    [PostgresFact] public async Task Login_incorrecto_da_mensaje_generico_igual_para_usuario_inexistente()
+    {
+        var c = App.CreateClient();
+        var malaClave = await c.PostAsJsonAsync("/api/auth/login", new { username = "alice", password = "incorrecta" });
+        var noExiste = await c.PostAsJsonAsync("/api/auth/login", new { username = "nadie", password = "incorrecta" });
+        Assert.Equal(HttpStatusCode.Unauthorized, malaClave.StatusCode);
+        Assert.Equal(await malaClave.Content.ReadAsStringAsync(), await noExiste.Content.ReadAsStringAsync());
+    }
+
+    [PostgresFact] public async Task Las_respuestas_llevan_cabeceras_de_seguridad_y_no_store()
+    {
+        var r = await App.CreateClient().GetAsync("/api/items");
+        Assert.Equal("nosniff", r.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("DENY", r.Headers.GetValues("X-Frame-Options").Single());
+        Assert.Contains("frame-ancestors 'none'", r.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.True(r.Headers.CacheControl?.NoStore);
+    }
+
+    [PostgresFact] public async Task Una_peticion_desde_otro_sitio_se_rechaza_403()
+    {
+        var alice = await App.LoginAsync("alice");
+        var req = new HttpRequestMessage(HttpMethod.Post, "/api/reservations") { Content = JsonContent.Create(new { itemId = 1 }) };
+        req.Headers.Add("Origin", "https://sitio-malicioso.example");
+        var r = await alice.SendAsync(req);
+        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+        Assert.Contains("forbidden_origin", await r.Content.ReadAsStringAsync());
+    }
+
+    [PostgresFact] public async Task JSON_mal_formado_responde_400_y_no_500()
+    {
+        var alice = await App.LoginAsync("alice");
+        var r = await alice.PostAsync("/api/reservations", new StringContent("{esto no es json", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+    }
+
+    [PostgresFact] public async Task Health_y_version_responden()
+    {
+        var c = App.CreateClient();
+        Assert.Contains("ok", await c.GetStringAsync("/health"));
+        Assert.Contains("sha", await c.GetStringAsync("/api/version"));
+    }
+}
+
+public class RateLimitTests(AppFixture<RateLimitedAppFactory> fx) : IClassFixture<AppFixture<RateLimitedAppFactory>>
+{
+    [PostgresFact] public async Task Demasiados_intentos_de_login_responden_429()
+    {
+        var c = fx.App!.CreateClient();
+        var codigos = new List<HttpStatusCode>();
+        for (var i = 0; i < 5; i++)
+            codigos.Add((await c.PostAsJsonAsync("/api/auth/login", new { username = "alice", password = "incorrecta" })).StatusCode);
+        Assert.Equal(3, codigos.Count(x => x == HttpStatusCode.Unauthorized));     // límite configurado: 3 por minuto
+        Assert.Equal(2, codigos.Count(x => x == HttpStatusCode.TooManyRequests));
+    }
+}
+
+/// <summary>
+/// Rendimiento: mide la latencia del catálogo paginado con 2,084 equipos. Reporta p50/p95 en la salida.
+/// El presupuesto (p95 &lt; 300 ms dentro del proceso) es provisional hasta fijarlo con el valor del SRS.
+/// </summary>
+public class PerformanceTests(AppFixture<CeldAppFactory> fx, ITestOutputHelper output) : IClassFixture<AppFixture<CeldAppFactory>>
+{
+    [PostgresFact] public async Task Catalogo_paginado_con_2000_equipos_p95_bajo_el_presupuesto()
+    {
+        using (var scope = fx.App!.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CeldDbContext>();
+            if (await db.Items.CountAsync() < 2000)
+            {
+                for (var i = 0; i < 2000; i++)
+                    db.Items.Add(new Celd.Domain.Item { AssetCode = $"PERF-{i:0000}", Name = $"Equipo de carga {i:0000}", Category = i % 2 == 0 ? "Computadora" : "Accesorio" });
+                await db.SaveChangesAsync();
+            }
+        }
+        var c = fx.App.CreateClient();
+        for (var i = 0; i < 5; i++) await c.GetAsync("/api/items?page=1&pageSize=12");   // calentamiento
+
+        var tiempos = new List<double>();
+        for (var i = 0; i < 60; i++)
+        {
+            var url = i % 2 == 0 ? $"/api/items?page={i % 100 + 1}&pageSize=12" : "/api/items?search=carga&page=50&pageSize=12";
+            var sw = Stopwatch.StartNew();
+            (await c.GetAsync(url)).EnsureSuccessStatusCode();
+            tiempos.Add(sw.Elapsed.TotalMilliseconds);
+        }
+        tiempos.Sort();
+        double P(double q) => tiempos[(int)Math.Ceiling(q * tiempos.Count) - 1];
+        output.WriteLine($"Catálogo con 2084 equipos, 60 peticiones: p50 = {P(0.50):F1} ms, p95 = {P(0.95):F1} ms, máx = {tiempos[^1]:F1} ms");
+        Assert.True(P(0.95) < 300, $"p95 = {P(0.95):F1} ms supera el presupuesto de 300 ms");
+    }
+}

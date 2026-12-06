@@ -4,11 +4,15 @@ namespace Celd.Application;
 
 public class AuthService(IUserRepository users, IPasswordHasher hasher)
 {
+    private static string? _dummyHash;
     public async Task<UserDto> LoginAsync(LoginRequest req, CancellationToken ct = default)
     {
         var u = await users.GetByUsernameAsync(req.Username ?? "", ct);
+        // Si el usuario no existe se verifica igual contra un hash de relleno: la respuesta tarda lo mismo
+        // y no permite adivinar qué usuarios existen midiendo el tiempo (enumeración de cuentas).
+        var ok = hasher.Verify(u?.PasswordHash ?? (_dummyHash ??= hasher.Hash(Guid.NewGuid().ToString())), req.Password ?? "");
         // Mensaje genérico: no revela qué credencial falló (FR-AUT-001)
-        if (u is null || !hasher.Verify(u.PasswordHash, req.Password ?? "")) throw new UnauthorizedException("Credenciales inválidas.");
+        if (u is null || !ok) throw new UnauthorizedException("Credenciales inválidas.");
         return new UserDto(u.Id, u.DisplayName, u.Role);
     }
 }
