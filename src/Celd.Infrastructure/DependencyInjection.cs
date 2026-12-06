@@ -59,6 +59,8 @@ public static class DependencyInjection
         return b.ConnectionString;
     }
 
+    private static readonly string[] DemoUsers = ["alice", "bob", "prof", "sam"];
+
     public static void SeedDatabase(this IServiceProvider sp, IConfiguration cfg, bool requirePassword = false)
     {
         using var scope = sp.CreateScope();
@@ -66,8 +68,18 @@ public static class DependencyInjection
         // Con migraciones generadas (dotnet ef migrations add ...) se aplican; mientras no existan, se crea el esquema.
         if (db.Database.GetMigrations().Any()) db.Database.Migrate();
         else db.Database.EnsureCreated();
-        if (db.Items.Any()) return;
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        if (db.Items.Any())
+        {
+            // Base ya inicializada: Seed__Password sigue siendo la fuente de verdad de las cuentas demo.
+            // Así se puede rotar la contraseña (por ejemplo, si se filtró) cambiando la variable y reiniciando.
+            var nueva = cfg["Seed:Password"];
+            if (string.IsNullOrWhiteSpace(nueva)) return;
+            var demo = db.Users.Where(u => DemoUsers.Contains(u.Username)).ToList();
+            foreach (var u in demo.Where(u => !hasher.Verify(u.PasswordHash, nueva))) u.PasswordHash = hasher.Hash(nueva);
+            db.SaveChanges();
+            return;
+        }
         // La contraseña NO va en el código (DR-002 / sección 2.3). En producción es obligatoria: no se imprime en los logs.
         var pwd = cfg["Seed:Password"];
         if (string.IsNullOrWhiteSpace(pwd))

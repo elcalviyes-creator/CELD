@@ -39,7 +39,8 @@ public class ReservationService(IItemRepository items, IReservationRepository re
     public async Task<ReservationResult> ReserveAsync(Actor a, int itemId, CancellationToken ct = default)
     {
         RequireBorrower(a);
-        _ = await items.GetByIdAsync(itemId, ct) ?? throw new NotFoundException("Equipo no encontrado.");
+        var item = await items.GetByIdAsync(itemId, ct) ?? throw new NotFoundException("Equipo no encontrado.");
+        if (item.InMaintenance) throw new ConflictException("El equipo está en mantenimiento y no se puede reservar.");   // coherente con lo que muestra el catálogo
         if (await reservations.HasActiveForItemAsync(itemId, ct)) throw new ConflictException("El equipo no está disponible.");
         var r = Reservation.Create(itemId, a.Id, clock.GetUtcNow().UtcDateTime);
         await reservations.AddAsync(r, ct);

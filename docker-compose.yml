@@ -24,7 +24,8 @@ services:
         condition: service_healthy
     environment:
       ConnectionStrings__Default: "Host=db;Port=5432;Database=celd;Username=celd;Password=celd_local_dev"
-      Seed__Password: "UnaClaveLocal123!"
+      # Contraseña de las cuentas demo: defínela en un archivo .env (SEED_PASSWORD=...), nunca en este archivo
+      Seed__Password: ${SEED_PASSWORD:?Define SEED_PASSWORD en .env}
       # El contenedor corre en modo producción; en tu máquina no hay HTTPS, así que la cookie Secure
       # no se guardaría. Para probar la app en contenedor localmente se usa Development.
       ASPNETCORE_ENVIRONMENT: Development

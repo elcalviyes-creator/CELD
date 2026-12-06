@@ -29,7 +29,19 @@ public class EfUnitOfWork(CeldDbContext db) : IUnitOfWork
         try { await db.SaveChangesAsync(ct); }
         // La capa de infraestructura traduce errores de EF a excepciones del dominio: las capas superiores no conocen EF.
         catch (DbUpdateConcurrencyException) { throw new ConflictException("El recurso cambió mientras se procesaba la acción."); }
-        catch (DbUpdateException) { throw new ConflictException("El equipo ya tiene una reserva activa."); }
+        // Solo las violaciones de unicidad conocidas son conflictos de negocio. Cualquier otro fallo de la base
+        // (conexión, clave foránea, etc.) se deja subir: la API lo registra y responde un 500 genérico.
+        catch (DbUpdateException ex) when (Viola(ex, "IX_Reservations_ItemId", "Reservations.ItemId"))
+        { throw new ConflictException("El equipo ya tiene una reserva activa."); }
+        catch (DbUpdateException ex) when (Viola(ex, "IX_Items_AssetCode", "Items.AssetCode"))
+        { throw new ConflictException("Ya existe un equipo con ese código de activo."); }
+    }
+
+    // PostgreSQL nombra el índice ("IX_Reservations_ItemId"); SQLite nombra tabla.columna ("Reservations.ItemId").
+    private static bool Viola(DbUpdateException ex, string indice, string columna)
+    {
+        var m = ex.InnerException?.Message ?? ex.Message;
+        return m.Contains(indice, StringComparison.Ordinal) || m.Contains(columna, StringComparison.Ordinal);
     }
 }
 

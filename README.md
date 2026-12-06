@@ -1,70 +1,100 @@
 # CELD — Mostrador de Préstamo de Equipos del Campus
 
-Aplicación web ASP.NET Core 8 con **arquitectura Layered (por capas)**. La arquitectura original se conserva y se amplía:
+Sistema web para que los estudiantes reserven equipos del campus (cada unidad identificada por su código de activo) y el personal del mostrador registre la entrega y la devolución. Proyecto de COMP 3402, perfil de arquitectura inicial **C (capas con abstracciones)**, implementado según el **SRS v1.1.1**.
+
+| | |
+|---|---|
+| **Aplicación desplegada** | <https://celd-aiok.onrender.com> (el SHA desplegado se ve en `/api/version` y en la pantalla de inicio) |
+| **Release final** | ver [RELEASE-NOTES.md](RELEASE-NOTES.md) y el tag `v1.0.0` |
+| **Trazabilidad** | [docs/RTM.md](docs/RTM.md) |
+| **Arquitectura** | [docs/architecture.md](docs/architecture.md) · ADRs en [docs/adr/](docs/adr/) |
+| **API** | [docs/api.md](docs/api.md) |
+| **Pruebas** | [README-PRUEBAS.md](README-PRUEBAS.md) · aceptación manual: [docs/acceptance-procedure.md](docs/acceptance-procedure.md) |
+| **Despliegue y recuperación** | [DESPLIEGUE.md](DESPLIEGUE.md) |
+| **Revisiones e IA** | [docs/review-findings-log.md](docs/review-findings-log.md) · [docs/ai-interaction-log.md](docs/ai-interaction-log.md) |
+
+## Stack
+
+- **Cliente:** React 18 + TypeScript, compilado con Vite (`client/`).
+- **Servidor:** ASP.NET Core 8 (Minimal APIs) con sesión por cookie.
+- **Persistencia:** EF Core 8 con PostgreSQL (Npgsql).
+- **CI:** GitHub Actions. **Despliegue:** Render (Docker + PostgreSQL), destino equivalente aprobado por el instructor.
+
+## Arquitectura en una línea
 
 ```
-Celd.Api  →  Celd.Application  →  Celd.Domain
-    └───────────────┐                 ▲
-                    ▼                 │
-             Celd.Infrastructure ─────┘
+client (React) ──HTTP/JSON──▶ Celd.Api ──▶ Celd.Application ──▶ Celd.Domain
+                                  │                                 ▲
+                                  └──────▶ Celd.Infrastructure ─────┘──▶ PostgreSQL
 ```
 
-- **Domain:** entidades, estados, reglas del negocio, excepciones y contratos de repositorios.
-- **Application:** casos de uso, DTOs, validaciones y autorización por rol.
-- **Infrastructure:** EF Core con PostgreSQL (Npgsql), repositorios, Unit of Work, seed y hashing de contraseñas.
-- **Api:** endpoints HTTP, autenticación por cookies, composición de dependencias y frontend estático.
-- **Tests:** pruebas de dominio, integración (SQLite en memoria y PostgreSQL real en el CI) y contratos de arquitectura.
+- **Domain:** entidades, estados y transiciones legales (`Reservation.Move`), excepciones y contratos de repositorio. Sin dependencias.
+- **Application:** casos de uso (`ReservationService`, `CatalogService`, …), autorización por rol y propiedad, paginación, DTOs.
+- **Infrastructure:** EF Core, repositorios, Unit of Work (una transacción por operación), índice único filtrado contra la doble reserva, seed y hashing.
+- **Api:** endpoints, cookies, CSRF por origen, límite de intentos, cabeceras de seguridad, traducción de errores y servidor de archivos del cliente.
 
-## Funcionalidad incluida en esta versión
+Detalle, diagramas y evolución desde el perfil C original: [docs/architecture.md](docs/architecture.md).
 
-- Inicio y cierre de sesión con cookies HttpOnly.
-- Roles Student, Faculty, Staff y Admin (las cuentas de demostración incluyen Student, Faculty y Staff).
-- Catálogo con búsqueda y disponibilidad calculada desde el servidor.
-- Solicitud, cancelación, entrega y devolución de equipos.
-- Inventario individual por código de activo, con categoría, marca, modelo, número de serie, ubicación, condición y estado de mantenimiento.
-- CRUD de inventario protegido para Staff/Admin. No permite eliminar equipos con historial de préstamos.
-- Dashboard con total de equipos, disponibles, prestados, reservados, en mantenimiento y usuarios.
-- **Paginación en servidor** (catálogo, préstamos e inventario): `?page=1&pageSize=10` (por defecto 10, máximo 50). La respuesta es `{ items, page, pageSize, totalCount, totalPages }`. El conteo y el `OFFSET/LIMIT` se hacen en la base de datos.
-- Frontend responsive en español, estilo Frutiger Aero con animaciones (la versión RadioShack queda en `docs/`).
-- Persistencia en **PostgreSQL** y protección en base de datos contra dos reservas activas del mismo equipo.
-- Listo para producción: Docker, despliegue en Render (`render.yaml`), cookie `Secure` + HSTS, cabeceras de seguridad, límite de intentos de login, errores genéricos, `/health` y `/api/version` con el SHA desplegado. Ver **[DESPLIEGUE.md](DESPLIEGUE.md)**.
+## Requisitos previos
 
-## Ejecutar
+| Herramienta | Versión |
+|---|---|
+| .NET SDK | 8.0 o posterior (el CI usa 8.0.404) |
+| Node.js | 20 o 22 (el CI usa 22; ver `client/.nvmrc`) |
+| PostgreSQL | 14 o posterior. Lo más simple: Docker Desktop |
 
-Requiere .NET 8 SDK y un PostgreSQL. La forma más corta es con Docker Desktop:
+## Configuración segura
+
+Nada secreto va en el repositorio. La configuración llega por variables de entorno o parámetros:
+
+| Variable | Para qué | Dónde |
+|---|---|---|
+| `ConnectionStrings__Default` o `DATABASE_URL` | Conexión a PostgreSQL | Desarrollo: `appsettings.Development.json` (base local). Producción: Render la inyecta. |
+| `Seed__Password` | Contraseña de las cuentas de demostración | Tú la eliges. **Obligatoria en producción**; en desarrollo, si falta, se genera una y se muestra en la consola. |
+| `Security__LoginPermitLimit` | Intentos de login por minuto e IP (por defecto 5) | Opcional |
+
+Plantilla: [.env.example](.env.example). Las credenciales demo se entregan aparte al instructor, nunca en documentos publicados.
+
+## Puesta en marcha local
 
 ```powershell
+# 1. Base de datos (Docker Desktop). Sin Docker: ver DESPLIEGUE.md, sección 7.
 docker compose up -d db
-dotnet test tests/Celd.Tests/Celd.Tests.csproj
-dotnet run --project src/Celd.Api --Seed:Password="UnaClaveLocal123!"
+
+# 2. Cliente React (genera src/Celd.Api/wwwroot)
+cd client
+npm ci
+npm run build
+cd ..
+
+# 3. API + cliente en http://localhost:5000
+dotnet run --project src/Celd.Api --Seed:Password="<elige-una-contraseña>"
 ```
 
-Sin Docker, ver las otras opciones en [DESPLIEGUE.md](DESPLIEGUE.md#7-correr-en-tu-máquina-con-postgresql).
+Al arrancar con la base vacía se crea el esquema y se cargan los datos de demostración: 84 equipos en 9 categorías, unas 70 reservas en distintos estados y las cuentas `alice` y `bob` (Estudiante), `prof` (Profesor) y `sam` (Personal), todas con la contraseña de `Seed__Password`.
 
-Abrir `http://localhost:5000` o la URL que indique ASP.NET Core en la consola.
+Para trabajar en el cliente con recarga en vivo: deja la API corriendo y, en otra terminal, `cd client && npm run dev` (abre `http://localhost:5173`, que reenvía `/api` a la API).
 
-Cuentas demo (todas usan la contraseña indicada en `Seed:Password`):
-- `alice` — Student
-- `bob` — Student
-- `prof` — Faculty
-- `sam` — Staff
+## Pruebas
 
-El seed carga 84 equipos de demostración y unos 70 préstamos en distintos estados, suficientes para mostrar la paginación del catálogo, los préstamos y el inventario.
+```powershell
+dotnet test tests/Celd.Tests/Celd.Tests.csproj           # dominio, integración, capas, HTTP, rendimiento
+cd client; npx playwright install chromium; $env:E2E_PASSWORD="<la de Seed__Password>"; npx playwright test   # navegador
+```
 
-Si no se configura `Seed:Password`, el seed genera una contraseña aleatoria y la imprime en consola.
+Las pruebas marcadas con PostgreSQL se omiten si no defines `CELD_TEST_POSTGRES`. Detalle y cobertura por requisito: [README-PRUEBAS.md](README-PRUEBAS.md).
 
-> El seed inicializa datos solo cuando la tabla de equipos está vacía. Para una base de datos de demostración completamente nueva, detén la aplicación y ejecuta `docker compose down -v` (borra el volumen de PostgreSQL local) antes de volver a levantarla. No lo hagas si la base tiene datos que quieras conservar.
+## Problemas comunes
 
-## Endpoints principales
+| Síntoma | Causa y solución |
+|---|---|
+| `Couldn't find a project to run` | Estás en la carpeta equivocada. Entra a la que tiene `src`, `tests` y `Celd.slnx`. |
+| `Falta la cadena de conexión de PostgreSQL` | No hay base configurada. Levanta `docker compose up -d db` o define `ConnectionStrings__Default`. |
+| La página dice "falta compilar el cliente" | Corre `npm ci` y `npm run build` dentro de `client/`. |
+| Las cuentas demo no aceptan la contraseña | La contraseña es la de `Seed__Password`. Si la cambias, se actualiza al reiniciar la app. |
+| `429 Demasiados intentos` | Límite de 5 intentos de login por minuto. Espera un minuto. |
+| El sitio en Render tarda ~1 minuto | El plan gratuito se duerme tras 15 minutos sin uso. |
 
-- `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/me`
-- `GET /api/items?search=&category=&page=&pageSize=`, `GET /api/items/{id}`
-- `GET /api/reservations?status=&page=&pageSize=`, `POST /api/reservations`, `POST /api/reservations/{id}/cancel`
-- `POST /api/reservations/{id}/pickup`, `POST /api/reservations/{id}/return`
-- `GET /api/inventory?page=&pageSize=`, `POST /api/inventory`, `PUT /api/inventory/{id}`, `DELETE /api/inventory/{id}`
-- `GET /api/dashboard`
-- `GET /health` (estado y conexión a la base), `GET /api/version` (SHA desplegado)
+## Limitaciones conocidas y deuda técnica
 
-## Próximas mejoras recomendadas
-
-Esta entrega amplía el prototipo, pero no debe presentarse como sistema institucional de producción todavía. Faltan: generar las migraciones EF Core (el código ya las aplica si existen; hoy se usa `EnsureCreated`), vencimientos y cálculo de atrasos, reservas por rango de fechas/calendario, reportes exportables, gestión de daños y bitácora de auditoría, administración de cuentas/contraseñas, protección CSRF formal (hoy: cookie `SameSite=Strict`) y pruebas E2E de HTTP.
+Ver [RELEASE-NOTES.md](RELEASE-NOTES.md#limitaciones-conocidas-y-deuda-técnica).

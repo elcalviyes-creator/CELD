@@ -50,10 +50,12 @@ Plantilla de variables: `.env.example`. Nunca subas un `.env` real.
 
 ## 7. Correr en tu máquina con PostgreSQL
 
+Primero compila el cliente una vez: `cd client`, `npm ci`, `npm run build`, `cd ..`.
+
 **Opción A, con Docker Desktop:**
 ```powershell
 docker compose up -d db
-dotnet run --project src/Celd.Api --Seed:Password="UnaClaveLocal123!"
+dotnet run --project src/Celd.Api --Seed:Password="<elige-una-contraseña>"
 ```
 Abre `http://localhost:5000`.
 
@@ -67,7 +69,7 @@ Luego el mismo `dotnet run`.
 **Opción C, usar la base de Render desde tu máquina:** copia la *External Database URL* de `celd-db` en Render y:
 ```powershell
 $env:DATABASE_URL = "postgresql://...external..."
-dotnet run --project src/Celd.Api --Seed:Password="UnaClaveLocal123!"
+dotnet run --project src/Celd.Api --Seed:Password="<elige-una-contraseña>"
 ```
 Ojo: así trabajas sobre los datos reales del despliegue.
 

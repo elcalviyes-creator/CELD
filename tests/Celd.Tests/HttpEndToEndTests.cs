@@ -254,3 +254,27 @@ public class PerformanceTests(AppFixture<CeldAppFactory> fx, ITestOutputHelper o
         }
     }
 }
+
+public class SeedPasswordRotationTests
+{
+    /// <summary>Cambiar Seed__Password y reiniciar actualiza las cuentas demo (permite rotar una contraseña filtrada).</summary>
+    [PostgresFact] public async Task Cambiar_Seed_Password_y_reiniciar_rota_la_contrasena_demo()
+    {
+        var baseCs = Environment.GetEnvironmentVariable("CELD_TEST_POSTGRES")!;
+        var cs = new NpgsqlConnectionStringBuilder(baseCs) { Database = $"celd_rot_{Guid.NewGuid():N}" }.ConnectionString;
+        WebApplicationFactory<Program> App(string pwd) => new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseEnvironment("Development");
+            b.UseSetting("ConnectionStrings:Default", cs);
+            b.UseSetting("Seed:Password", pwd);
+        });
+        using (var v1 = App("Primera-Clave-1"))
+            Assert.Equal(HttpStatusCode.OK, (await v1.CreateClient().PostAsJsonAsync("/api/auth/login", new { username = "sam", password = "Primera-Clave-1" })).StatusCode);
+        using var v2 = App("Segunda-Clave-2");
+        var c = v2.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.PostAsJsonAsync("/api/auth/login", new { username = "sam", password = "Primera-Clave-1" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/api/auth/login", new { username = "sam", password = "Segunda-Clave-2" })).StatusCode);
+        using var scope = v2.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<CeldDbContext>().Database.EnsureDeleted();
+    }
+}
