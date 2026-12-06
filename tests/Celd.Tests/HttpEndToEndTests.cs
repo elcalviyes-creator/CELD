@@ -168,6 +168,17 @@ public class HttpEndToEndTests(AppFixture<CeldAppFactory> fx) : IClassFixture<Ap
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
     }
 
+    [PostgresFact] public async Task FR_CAT_003_detalle_del_equipo_y_404_controlado()
+    {
+        var c = App.CreateClient();
+        var detalle = await c.GetFromJsonAsync<JsonElement>("/api/items/1");
+        Assert.True(detalle.TryGetProperty("description", out _));
+        Assert.True(detalle.TryGetProperty("available", out _));
+        var falta = await c.GetAsync("/api/items/999999");
+        Assert.Equal(HttpStatusCode.NotFound, falta.StatusCode);
+        Assert.Contains("not_found", await falta.Content.ReadAsStringAsync());
+    }
+
     [PostgresFact] public async Task Health_y_version_responden()
     {
         var c = App.CreateClient();

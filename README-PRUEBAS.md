@@ -1,79 +1,77 @@
 # Cómo correr las pruebas de CELD
 
-## Requisitos
-- .NET SDK 8 o superior (`dotnet --version` para comprobarlo).
-- Conexión a internet la primera vez, para que `dotnet` descargue los paquetes (xUnit, EF Core, SQLite, Npgsql).
+## Resumen
 
-No hace falta tener la aplicación corriendo: la mayoría de las pruebas usan su propia base SQLite en memoria.
+| Capa | Dónde | Qué cubre | Motor |
+|---|---|---|---|
+| Dominio | `ReservationDomainTests` | Transiciones legales e ilegales, historial (BR-RES-003/006) | Ninguno |
+| Arquitectura | `LayerContractTests` | Dirección de dependencias entre capas | Ninguno |
+| Integración | `ActiveReservationIntegrationTests`, `SecurityAndAtomicityTests`, `PaginationTests`, `ReviewFixTests`, `ConcurrencyTests` | Autorización y propiedad, atomicidad (AC-10), paginación, concurrencia | SQLite |
+| Integración fiel al proveedor | `PostgresIntegrationTests` | AC-04 con 6 peticiones simultáneas, búsqueda sin mayúsculas, reserva tras devolución | **PostgreSQL** |
+| HTTP de punta a punta | `HttpEndToEndTests.cs` | App real: flujo completo, 401/403/404/409/429, cabeceras, CSRF por origen, sesión revocada (AC-02), rendimiento (AC-16), rotación de contraseña | **PostgreSQL** |
+| Navegador | `client/e2e/flujo.spec.ts` (Playwright) | AC-01, Reservar → Entregar → Devolver con historial, camino negativo | App real + PostgreSQL |
 
-Las pruebas de `PostgresIntegrationTests.cs` corren contra **PostgreSQL real** solo si defines `CELD_TEST_POSTGRES`; si no, aparecen como omitidas. Con el PostgreSQL de Docker:
+Las pruebas marcadas con PostgreSQL se **omiten** (no fallan) si no defines `CELD_TEST_POSTGRES`. En el CI siempre corren.
+
+## Correr las pruebas de .NET
+
+Desde la carpeta raíz del repo (la que tiene `Celd.slnx`):
 
 ```powershell
+# Solo las que no necesitan PostgreSQL
+dotnet test tests/Celd.Tests/Celd.Tests.csproj
+
+# Todas, con el PostgreSQL de Docker
 docker compose up -d db
 $env:CELD_TEST_POSTGRES = "Host=localhost;Port=5432;Username=celd;Password=celd_local_dev;Database=celd"
-dotnet test tests/Celd.Tests/Celd.Tests.csproj
+dotnet test tests/Celd.Tests/Celd.Tests.csproj --logger "console;verbosity=detailed"
 ```
 
-Cada ejecución crea una base temporal `celd_test_...` y la borra al terminar.
+Cada prueba con PostgreSQL crea su propia base temporal (`celd_test_…`, `celd_http_…`) y la borra al terminar. `celd_local_dev` es la contraseña de la base **local** de Docker, no una credencial de la aplicación.
 
-## Correr todas las pruebas
-Desde la carpeta `celd-layered` (donde está `Celd.slnx`), en PowerShell:
+Opciones útiles:
 
 ```powershell
-dotnet test
+dotnet test tests/Celd.Tests/Celd.Tests.csproj --filter "FullyQualifiedName~HttpEndToEndTests"   # un grupo
+dotnet test tests/Celd.Tests/Celd.Tests.csproj --filter "FullyQualifiedName~AC16"                # rendimiento
+dotnet test tests/Celd.Tests/Celd.Tests.csproj --list-tests
 ```
 
-Al final debe aparecer algo como `Correctas! - Con error: 0`. Si algo falla, `dotnet test` muestra el nombre de la prueba y el mensaje.
+La prueba de rendimiento imprime las condiciones y los tiempos (p50, p95, máximo) con `verbosity=detailed`.
 
-## Opciones útiles
+## Correr la prueba de navegador
 
-Ver el nombre de cada prueba mientras corre:
+Necesita la app corriendo con el cliente compilado:
 
 ```powershell
-dotnet test --logger "console;verbosity=detailed"
+cd client
+npm ci
+npm run build
+cd ..
+dotnet run --project src/Celd.Api --Seed:Password="<tu-contraseña>" --Security:LoginPermitLimit=50
+
+# en otra terminal
+cd client
+npx playwright install chromium
+$env:E2E_PASSWORD = "<tu-contraseña>"
+npx playwright test
+npx playwright show-report      # reporte HTML
 ```
 
-Correr solo las pruebas de paginación:
+## Integración continua
 
-```powershell
-dotnet test --filter "FullyQualifiedName~PaginationTests"
-```
+`.github/workflows/ci.yml` corre en cada pull request y en cada push a `main`:
 
-Correr una prueba concreta:
+1. **Cliente React:** `npm ci` + `npm run build` (verificación de tipos de TypeScript incluida).
+2. **API:** compila y corre todas las pruebas de .NET contra un servicio **PostgreSQL 18** (la misma versión que producción). Guarda los resultados (`resultados-pruebas-<sha>`).
+3. **Aceptación en navegador:** levanta la app real con una contraseña de un solo uso y corre Playwright. Guarda el reporte (`e2e-<sha>`).
+4. **Imagen Docker:** construye la imagen que despliega Render.
 
-```powershell
-dotnet test --filter "FullyQualifiedName~Catalogo_pagina_sin_repetir_ni_omitir_equipos"
-```
-
-Listar las pruebas sin ejecutarlas:
-
-```powershell
-dotnet test --list-tests
-```
-
-Correr de nuevo desde cero (si algo quedó a medias):
-
-```powershell
-dotnet clean
-dotnet test
-```
-
-## Qué cubre cada archivo (`tests/Celd.Tests`)
-
-| Archivo | Qué comprueba |
-|---|---|
-| `PaginationTests.cs` | Paginación: páginas completas sin repetir ni omitir equipos, total con filtro de búsqueda, disponibilidad dentro de la página, inventario y préstamos paginados (dueño y orden), y límites de `page` y `pageSize`. |
-| `SecurityAndIntegrityTests.cs` | Seguridad: un estudiante no ve el inventario, no registra entregas, no ve ni cancela reservas ajenas; el personal no solicita equipos. AC-10: estado e historial se guardan juntos y un fallo no deja nada a medias. AC-04: seis solicitudes simultáneas del mismo equipo, solo una gana. |
-| `PostgresIntegrationTests.cs` | Contra PostgreSQL: AC-04 (6 solicitudes simultáneas, solo una gana), volver a reservar tras una devolución con historial completo, búsqueda sin distinguir mayúsculas. Siempre corren: conversión de `DATABASE_URL` de Render y error claro si falta la conexión. |
-| `ReservationDomainTests.cs` | Reglas del dominio: flujo Reservado → Prestado → Devuelto con historial, cancelación y rechazo de transiciones ilegales. |
-| `ActiveReservationIntegrationTests.cs` | Un equipo no puede tener dos reservas activas a la vez; al liberarlo se puede reservar de nuevo. |
-| `LayerContractTests.cs` | Arquitectura por capas: Domain no depende de nada, Application solo de Domain e Infrastructure implementa los contratos del dominio. |
+Si cualquier paso falla, el workflow queda en rojo y Render no despliega (`autoDeployTrigger: checksPass`).
 
 ## Problemas comunes
 
-- **`The provided file path does not exist`**: estás en la carpeta equivocada. Entra a `celd-layered` (el zip trae una carpeta adentro de otra).
-- **Error al restaurar paquetes (NuGet)**: revisa tu conexión a internet y vuelve a correr `dotnet test`.
-- **La app está corriendo y `dotnet test` se queja de archivos bloqueados**: detén la app con `Ctrl+C` y vuelve a probar.
-
-## Integración continua
-El archivo `.github/workflows/ci.yml` levanta un PostgreSQL 16, restaura, compila y corre `dotnet test` (incluidas las pruebas contra PostgreSQL) en cada push a `main` y en cada pull request. Después construye la imagen Docker que se despliega. Si algo falla, el workflow falla, el cambio queda bloqueado y Render no despliega (`autoDeployTrigger: checksPass`).
+- **`The provided file path does not exist`:** estás en otra carpeta; entra a la que tiene `Celd.slnx`.
+- **Pruebas "Skipped":** falta `CELD_TEST_POSTGRES` (es normal sin PostgreSQL).
+- **Playwright: `Define E2E_PASSWORD`:** falta la variable con la contraseña de las cuentas demo.
+- **Playwright se bloquea con 429:** arranca la app con `--Security:LoginPermitLimit=50`.
