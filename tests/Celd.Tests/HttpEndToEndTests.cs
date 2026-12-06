@@ -236,7 +236,7 @@ public class PerformanceTests(AppFixture<CeldAppFactory> fx, ITestOutputHelper o
             ("Mis reservas (estudiante)", estudiante, i => $"/api/reservations?page={i % 5 + 1}&pageSize=10"),
         };
 
-        output.WriteLine($"Condiciones: PostgreSQL 16, {equipos} equipos, {reservas} reservas, 50 peticiones por caso tras 5 de calentamiento.");
+        output.WriteLine($"Condiciones: PostgreSQL (CI), {equipos} equipos, {reservas} reservas, 50 peticiones por caso tras 5 de calentamiento.");
         foreach (var (nombre, cliente, url) in casos)
         {
             for (var i = 0; i < 5; i++) await cliente.GetAsync(url(i));   // calentamiento
@@ -276,5 +276,25 @@ public class SeedPasswordRotationTests
         Assert.Equal(HttpStatusCode.OK, (await c.PostAsJsonAsync("/api/auth/login", new { username = "sam", password = "Segunda-Clave-2" })).StatusCode);
         using var scope = v2.Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<CeldDbContext>().Database.EnsureDeleted();
+    }
+}
+
+public class SessionEndTests(AppFixture<CeldAppFactory> fx) : IClassFixture<AppFixture<CeldAppFactory>>
+{
+    /// <summary>AC-02 / FR-AUT-002: después de cerrar sesión, la misma cookie ya no sirve para operaciones protegidas.</summary>
+    [PostgresFact] public async Task AC02_una_cookie_de_sesion_cerrada_no_se_puede_reutilizar()
+    {
+        var c = fx.App!.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var login = await c.PostAsJsonAsync("/api/auth/login", new { username = "alice", password = CeldAppFactory.Password });
+        var cookie = login.Headers.GetValues("Set-Cookie").First().Split(';')[0];   // "celd.auth=..."
+
+        HttpRequestMessage Con(HttpMethod m, string url) { var r = new HttpRequestMessage(m, url); r.Headers.Add("Cookie", cookie); return r; }
+        Assert.Equal(HttpStatusCode.OK, (await c.SendAsync(Con(HttpMethod.Get, "/api/reservations"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.SendAsync(Con(HttpMethod.Post, "/api/auth/logout"))).StatusCode);
+
+        // Alguien que guardó la cookie intenta seguir usándola
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.SendAsync(Con(HttpMethod.Get, "/api/reservations"))).StatusCode);
+        var reservar = Con(HttpMethod.Post, "/api/reservations"); reservar.Content = JsonContent.Create(new { itemId = 1 });
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c.SendAsync(reservar)).StatusCode);
     }
 }

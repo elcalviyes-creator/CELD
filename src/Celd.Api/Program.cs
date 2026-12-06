@@ -23,6 +23,16 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     o.Cookie.SecurePolicy = isDev ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;   // en producción solo viaja por HTTPS
     o.ExpireTimeSpan = TimeSpan.FromHours(8); o.SlidingExpiration = true;
     o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
+    // Una cookie de una sesión ya cerrada se rechaza aunque no haya vencido (FR-AUT-002)
+    o.Events.OnValidatePrincipal = async c =>
+    {
+        var sid = c.Principal?.FindFirstValue("sid");
+        if (sid is null || await c.HttpContext.RequestServices.GetRequiredService<SessionRevocationStore>().IsRevokedAsync(sid))
+        {
+            c.RejectPrincipal();
+            await c.HttpContext.SignOutAsync();
+        }
+    };
     o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; };
 });
 builder.Services.AddAuthorization();
@@ -140,12 +150,17 @@ static Actor Me(ClaimsPrincipal u) => new(int.Parse(u.FindFirstValue(ClaimTypes.
 app.MapPost("/api/auth/login", async (LoginRequest req, AuthService auth, HttpContext ctx) =>
 {
     var u = await auth.LoginAsync(req);
-    var id = new ClaimsIdentity([new(ClaimTypes.NameIdentifier, u.Id.ToString()), new(ClaimTypes.Name, u.DisplayName), new(ClaimTypes.Role, u.Role)],
+    var id = new ClaimsIdentity([new(ClaimTypes.NameIdentifier, u.Id.ToString()), new(ClaimTypes.Name, u.DisplayName), new(ClaimTypes.Role, u.Role), new("sid", Guid.NewGuid().ToString("N"))],
         CookieAuthenticationDefaults.AuthenticationScheme);
     await ctx.SignInAsync(new ClaimsPrincipal(id));
     return Results.Ok(new { u.DisplayName, u.Role });
 }).RequireRateLimiting("login");
-app.MapPost("/api/auth/logout", async (HttpContext ctx) => { await ctx.SignOutAsync(); return Results.NoContent(); }).RequireAuthorization();
+app.MapPost("/api/auth/logout", async (HttpContext ctx, SessionRevocationStore sessions) =>
+{
+    if (ctx.User.FindFirstValue("sid") is { } sid) await sessions.RevokeAsync(sid, DateTime.UtcNow.AddHours(9));   // más que la vida máxima de la cookie
+    await ctx.SignOutAsync();
+    return Results.NoContent();
+}).RequireAuthorization();
 app.MapGet("/api/me", (ClaimsPrincipal u) => { var a = Me(u); return Results.Ok(new { DisplayName = a.Name, a.Role }); }).RequireAuthorization();
 
 // ---- Catálogo (público) ----

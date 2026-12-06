@@ -26,6 +26,7 @@ public static class DependencyInjection
         s.AddScoped<IItemRepository, ItemRepository>();
         s.AddScoped<IReservationRepository, ReservationRepository>();
         s.AddScoped<IUserRepository, UserRepository>();
+        s.AddScoped<SessionRevocationStore>();
         s.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         return s;
     }
@@ -68,6 +69,9 @@ public static class DependencyInjection
         // Con migraciones generadas (dotnet ef migrations add ...) se aplican; mientras no existan, se crea el esquema.
         if (db.Database.GetMigrations().Any()) db.Database.Migrate();
         else db.Database.EnsureCreated();
+        // Bases creadas antes de esta tabla (por ejemplo, la de Render): EnsureCreated no agrega tablas nuevas.
+        if (db.Database.IsNpgsql())
+            db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS \"RevokedSessions\" (\"Sid\" text PRIMARY KEY, \"ExpiresAtUtc\" timestamp with time zone NOT NULL)");
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
         if (db.Items.Any())
         {

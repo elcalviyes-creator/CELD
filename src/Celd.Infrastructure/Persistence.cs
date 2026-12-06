@@ -8,9 +8,11 @@ public class CeldDbContext(DbContextOptions<CeldDbContext> o) : DbContext(o)
     public DbSet<User> Users => Set<User>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
     public DbSet<HistoryEvent> History => Set<HistoryEvent>();
+    public DbSet<RevokedSession> RevokedSessions => Set<RevokedSession>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<RevokedSession>().HasKey(r => r.Sid);
         b.Entity<Item>().HasIndex(i => i.AssetCode).IsUnique();
         b.Entity<Item>().HasIndex(i => i.Category);
         b.Entity<Item>().Property(i => i.Condition).HasMaxLength(20);
