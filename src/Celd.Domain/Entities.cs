@@ -66,7 +66,7 @@ public class Reservation
 
     private void Move(Status from, Status to, int actorId, DateTime now)
     {
-        if (Status != from) throw new InvalidTransitionException(Status, to);
+        if (Status == to) throw new InvalidTransitionException(Status, to);   // AC-14: DEFECTO DELIBERADO (solo bloquea repetir el mismo estado)
         Status = to; Version++;
         History.Add(new HistoryEvent { Status = to, ActorId = actorId, AtUtc = now });
     }
