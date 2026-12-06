@@ -19,6 +19,7 @@ public class AuthService(IUserRepository users, IPasswordHasher hasher)
 
 public class CatalogService(IItemRepository items)
 {
+    public Task<IReadOnlyList<string>> CategoriesAsync(CancellationToken ct = default) => items.ListCategoriesAsync(ct);
     public async Task<PageDto<ItemDto>> SearchAsync(string? search, string? category, int? page = null, int? pageSize = null, CancellationToken ct = default)
     {
         var (p, size) = Paging.Normalize(page, pageSize);

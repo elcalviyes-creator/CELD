@@ -190,37 +190,67 @@ public class RateLimitTests(AppFixture<RateLimitedAppFactory> fx) : IClassFixtur
 }
 
 /// <summary>
-/// Rendimiento: mide la latencia del catálogo paginado con 2,084 equipos. Reporta p50/p95 en la salida.
-/// El presupuesto (p95 &lt; 300 ms dentro del proceso) es provisional hasta fijarlo con el valor del SRS.
+/// NFR-PERF-001 / AC-16: con al menos 50 equipos y 100 reservas históricas, una consulta normal del catálogo
+/// o de la lista de reservas debe completarse en menos de 2 segundos después del calentamiento.
+/// Se usa PostgreSQL real (el mismo motor que producción) y se registran p50, p95 y máximo en la salida de la prueba.
 /// </summary>
 public class PerformanceTests(AppFixture<CeldAppFactory> fx, ITestOutputHelper output) : IClassFixture<AppFixture<CeldAppFactory>>
 {
-    [PostgresFact] public async Task Catalogo_paginado_con_2000_equipos_p95_bajo_el_presupuesto()
+    private const double LimiteSrsMs = 2000;
+
+    [PostgresFact] public async Task AC16_catalogo_y_reservas_responden_en_menos_de_2_segundos()
     {
+        int equipos, reservas;
         using (var scope = fx.App!.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<CeldDbContext>();
-            if (await db.Items.CountAsync() < 2000)
+            // Carga adicional: 500 equipos más y 150 reservas devueltas (con su historial) sobre el seed
+            for (var i = 0; i < 500; i++)
+                db.Items.Add(new Celd.Domain.Item { AssetCode = $"PERF-{i:0000}", Name = $"Equipo de carga {i:0000}", Category = i % 2 == 0 ? "Computadora" : "Accesorio" });
+            await db.SaveChangesAsync();
+            var alice = await db.Users.SingleAsync(u => u.Username == "alice");
+            var sam = await db.Users.SingleAsync(u => u.Username == "sam");
+            var ids = await db.Items.Where(x => x.AssetCode.StartsWith("PERF-")).Select(x => x.Id).ToListAsync();
+            var t0 = DateTime.UtcNow.AddDays(-30);
+            for (var i = 0; i < 150; i++)
             {
-                for (var i = 0; i < 2000; i++)
-                    db.Items.Add(new Celd.Domain.Item { AssetCode = $"PERF-{i:0000}", Name = $"Equipo de carga {i:0000}", Category = i % 2 == 0 ? "Computadora" : "Accesorio" });
-                await db.SaveChangesAsync();
+                var r = Celd.Domain.Reservation.Create(ids[i], alice.Id, t0.AddHours(i));
+                r.Pickup(sam.Id, t0.AddHours(i).AddMinutes(10));
+                r.Return(sam.Id, t0.AddHours(i).AddMinutes(50));
+                db.Reservations.Add(r);
             }
+            await db.SaveChangesAsync();
+            equipos = await db.Items.CountAsync();
+            reservas = await db.Reservations.CountAsync();
         }
-        var c = fx.App.CreateClient();
-        for (var i = 0; i < 5; i++) await c.GetAsync("/api/items?page=1&pageSize=12");   // calentamiento
+        Assert.True(equipos >= 50 && reservas >= 100, "No se alcanzaron las condiciones de NFR-PERF-001");
 
-        var tiempos = new List<double>();
-        for (var i = 0; i < 60; i++)
+        var anon = fx.App.CreateClient();
+        var staff = await fx.App.LoginAsync("sam");
+        var estudiante = await fx.App.LoginAsync("alice");
+        var casos = new (string Nombre, HttpClient Cliente, Func<int, string> Url)[]
         {
-            var url = i % 2 == 0 ? $"/api/items?page={i % 100 + 1}&pageSize=12" : "/api/items?search=carga&page=50&pageSize=12";
-            var sw = Stopwatch.StartNew();
-            (await c.GetAsync(url)).EnsureSuccessStatusCode();
-            tiempos.Add(sw.Elapsed.TotalMilliseconds);
+            ("Catálogo (página)", anon, i => $"/api/items?page={i % 40 + 1}&pageSize=12"),
+            ("Catálogo (búsqueda + categoría)", anon, i => "/api/items?search=carga&category=Accesorio&page=2&pageSize=12"),
+            ("Reservas del personal", staff, i => $"/api/reservations?page={i % 10 + 1}&pageSize=10"),
+            ("Mis reservas (estudiante)", estudiante, i => $"/api/reservations?page={i % 5 + 1}&pageSize=10"),
+        };
+
+        output.WriteLine($"Condiciones: PostgreSQL 16, {equipos} equipos, {reservas} reservas, 50 peticiones por caso tras 5 de calentamiento.");
+        foreach (var (nombre, cliente, url) in casos)
+        {
+            for (var i = 0; i < 5; i++) await cliente.GetAsync(url(i));   // calentamiento
+            var tiempos = new List<double>();
+            for (var i = 0; i < 50; i++)
+            {
+                var sw = Stopwatch.StartNew();
+                (await cliente.GetAsync(url(i))).EnsureSuccessStatusCode();
+                tiempos.Add(sw.Elapsed.TotalMilliseconds);
+            }
+            tiempos.Sort();
+            double P(double q) => tiempos[(int)Math.Ceiling(q * tiempos.Count) - 1];
+            output.WriteLine($"{nombre}: p50 = {P(0.50):F1} ms, p95 = {P(0.95):F1} ms, máx = {tiempos[^1]:F1} ms (límite {LimiteSrsMs} ms)");
+            Assert.True(tiempos[^1] < LimiteSrsMs, $"{nombre}: {tiempos[^1]:F1} ms supera el límite de {LimiteSrsMs} ms");
         }
-        tiempos.Sort();
-        double P(double q) => tiempos[(int)Math.Ceiling(q * tiempos.Count) - 1];
-        output.WriteLine($"Catálogo con 2084 equipos, 60 peticiones: p50 = {P(0.50):F1} ms, p95 = {P(0.95):F1} ms, máx = {tiempos[^1]:F1} ms");
-        Assert.True(P(0.95) < 300, $"p95 = {P(0.95):F1} ms supera el presupuesto de 300 ms");
     }
 }

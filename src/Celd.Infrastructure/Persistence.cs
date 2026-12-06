@@ -53,6 +53,9 @@ public class ItemRepository(CeldDbContext db) : EfRepository<Item>(db), IItemRep
         return await PageAsync(q.OrderBy(i => i.Name).ThenBy(i => i.Id), page, pageSize, ct);   // Id desempata: el orden es estable entre páginas
     }
 
+    public async Task<IReadOnlyList<string>> ListCategoriesAsync(CancellationToken ct = default) =>
+        await Db.Items.AsNoTracking().Select(i => i.Category).Distinct().OrderBy(c => c).ToListAsync(ct);
+
     public Task<PagedResult<ItemAvailability>> ListPagedAsync(int page, int pageSize, CancellationToken ct = default) =>
         PageAsync(Db.Items.AsNoTracking().OrderBy(i => i.Category).ThenBy(i => i.Name).ThenBy(i => i.Id), page, pageSize, ct);
 

@@ -5,11 +5,32 @@ on:
     branches: [main]
   pull_request:
 
-jobs:
-  construir-y-probar:
-    runs-on: ubuntu-latest
+# Herramientas fijadas para que cada corrida sea reproducible (NFR-CI-001)
+env:
+  DOTNET_VERSION: '8.0.404'
+  NODE_VERSION: '22'
 
-    # PostgreSQL real para las pruebas de integración (la misma base que en producción)
+jobs:
+  cliente:
+    name: Cliente React (tipos + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Instalar dependencias (versiones del package-lock)
+        run: npm ci --no-audit --no-fund
+        working-directory: client
+      - name: Verificar tipos y compilar
+        run: npm run build
+        working-directory: client
+
+  construir-y-probar:
+    name: API (build + pruebas con PostgreSQL)
+    runs-on: ubuntu-latest
     services:
       postgres:
         image: postgres:16
@@ -21,35 +42,88 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U celd -d celd"
           --health-interval 5s --health-timeout 5s --health-retries 10
-
     env:
       CELD_TEST_POSTGRES: Host=localhost;Port=5432;Username=celd;Password=celd_ci;Database=celd
-
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Restaurar paquetes
-        run: |
-          dotnet restore tests/Celd.Tests/Celd.Tests.csproj
-          dotnet restore src/Celd.Api/Celd.Api.csproj
+        run: dotnet restore tests/Celd.Tests/Celd.Tests.csproj
       - name: Compilar
-        run: |
-          dotnet build src/Celd.Api/Celd.Api.csproj -c Release --no-restore
-          dotnet build tests/Celd.Tests/Celd.Tests.csproj -c Release --no-restore
+        run: dotnet build tests/Celd.Tests/Celd.Tests.csproj -c Release --no-restore
       - name: Ejecutar pruebas (si una falla, el cambio queda bloqueado)
-        run: dotnet test tests/Celd.Tests/Celd.Tests.csproj -c Release --no-build --logger "trx;LogFileName=resultados.trx" --logger "console;verbosity=normal"
+        run: dotnet test tests/Celd.Tests/Celd.Tests.csproj -c Release --no-build --logger "trx;LogFileName=resultados.trx" --logger "console;verbosity=detailed"
       - name: Guardar resultados
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: resultados-pruebas
+          name: resultados-pruebas-${{ github.sha }}
           path: '**/resultados.trx'
 
+  e2e-navegador:
+    name: Aceptación en navegador (Playwright)
+    needs: [cliente, construir-y-probar]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: celd
+          POSTGRES_PASSWORD: celd_ci
+          POSTGRES_DB: celd
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U celd -d celd"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Contraseña de un solo uso para las cuentas demo (no se guarda en el repo)
+        run: echo "E2E_PASSWORD=$(openssl rand -base64 18)" >> "$GITHUB_ENV"
+      - name: Compilar cliente
+        run: npm ci --no-audit --no-fund && npm run build
+        working-directory: client
+      - name: Compilar API
+        run: dotnet build src/Celd.Api/Celd.Api.csproj -c Release
+      - name: Iniciar la aplicación
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ConnectionStrings__Default: Host=localhost;Port=5432;Database=celd;Username=celd;Password=celd_ci
+          Seed__Password: ${{ env.E2E_PASSWORD }}
+          Security__LoginPermitLimit: '50'
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          nohup dotnet run --project src/Celd.Api -c Release --no-build --no-launch-profile --urls http://localhost:5000 > app.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://localhost:5000/health && break; sleep 2; done
+          curl -fs http://localhost:5000/api/version
+      - name: Instalar navegador
+        run: npx playwright install --with-deps chromium
+        working-directory: client
+      - name: Ejecutar pruebas de aceptación
+        run: npx playwright test
+        working-directory: client
+      - name: Guardar reporte y log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-${{ github.sha }}
+          path: |
+            client/playwright-report
+            client/test-results
+            app.log
+
   imagen-docker:
-    # Comprueba que la imagen que Render va a desplegar se puede construir
-    needs: construir-y-probar
+    name: Imagen Docker (la que despliega Render)
+    needs: [construir-y-probar, e2e-navegador]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

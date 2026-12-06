@@ -117,6 +117,11 @@ app.Use(async (ctx, next) =>
     }
 });
 app.UseDefaultFiles(); app.UseStaticFiles();
+// El cliente React se compila aparte (client/). Si falta, se explica en lugar de mostrar una página en blanco.
+if (!File.Exists(Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "index.html")))
+    app.MapGet("/", () => Results.Content(
+        "<h1>CELD</h1><p>La API está funcionando, pero falta compilar el cliente React:</p><pre>cd client\nnpm ci\nnpm run build</pre>",
+        "text/html; charset=utf-8"));
 app.UseAuthentication(); app.UseAuthorization();
 app.UseRateLimiter();
 
@@ -146,6 +151,7 @@ app.MapGet("/api/me", (ClaimsPrincipal u) => { var a = Me(u); return Results.Ok(
 // ---- Catálogo (público) ----
 app.MapGet("/api/items", async (CatalogService s, string? search, string? category, int? page, int? pageSize) => Results.Ok(await s.SearchAsync(search, category, page, pageSize)));
 app.MapGet("/api/items/{id:int}", async (int id, CatalogService s) => Results.Ok(await s.GetAsync(id)));
+app.MapGet("/api/categories", async (CatalogService s) => Results.Ok(await s.CategoriesAsync()));
 
 // ---- Reservas (los roles se validan en la API Y en el servicio de aplicación) ----
 var res = app.MapGroup("/api/reservations").RequireAuthorization();

@@ -1,4 +1,13 @@
-# ---------- Etapa 1: compilar y publicar ----------
+# ---------- Etapa 1: compilar el cliente React + TypeScript ----------
+FROM node:22-alpine AS client
+WORKDIR /client
+COPY client/package.json client/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY client/ ./
+ENV CELD_CLIENT_OUT=/client/dist
+RUN npm run build
+
+# ---------- Etapa 2: compilar y publicar la API ----------
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
@@ -10,9 +19,10 @@ COPY src/Celd.Api/Celd.Api.csproj src/Celd.Api/
 RUN dotnet restore src/Celd.Api/Celd.Api.csproj
 
 COPY src/ src/
+COPY --from=client /client/dist src/Celd.Api/wwwroot/
 RUN dotnet publish src/Celd.Api/Celd.Api.csproj -c Release -o /app --no-restore /p:UseAppHost=false
 
-# ---------- Etapa 2: imagen final, solo el runtime ----------
+# ---------- Etapa 3: imagen final, solo el runtime ----------
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
 WORKDIR /app
 
