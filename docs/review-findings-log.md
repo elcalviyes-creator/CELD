@@ -9,11 +9,7 @@ Registro de hallazgos de las revisiones, qué se decidió y cómo se verificó. 
 
 ## Hallazgos de la discusión del Día 6 en clase
 
-> **Pendiente de completar por el equipo:** anotar aquí lo que el profesor y los compañeros señalaron en la discusión del Día 6, con la decisión tomada para cada punto. No se inventa contenido que no fue dicho.
-
-| ID | Hallazgo | Fuente | Severidad | Decisión | Evidencia |
-|---|---|---|---|---|---|
-| D6-01 | _[completar]_ | D6-Clase | | | |
+En la discusión del Día 6 en clase no se encontraron hallazgos nuevos. Las correcciones posteriores salieron de la revisión interna del equipo (RF-16 a RF-29, abajo).
 
 ## Hallazgos de las revisiones internas
 
