@@ -18,6 +18,11 @@
 - Cerrar sesión revoca la sesión en el servidor: una cookie copiada deja de servir (FR-AUT-002, AC-02).
 - CSRF: se rechazan con 403 las peticiones que cambian estado desde otro origen.
 - Login con el mismo costo para usuarios inexistentes; límite de intentos configurable.
+- **Token antiforgery** en toda operación que cambia estado y en el login ([ADR-007](docs/adr/ADR-007-antiforgery.md)).
+- Las claves de cifrado de cookies se guardan en PostgreSQL: reiniciar o redesplegar ya no cierra las sesiones.
+
+**Base de datos**
+- **Migraciones de EF Core** (`Inicial`, `ProteccionDeClaves`) en lugar de `EnsureCreated`. La base de Render se adopta al arrancar sin perder datos ([ADR-008](docs/adr/ADR-008-migraciones-ef.md)).
 - `Cache-Control: no-store` en la API; JSON mal formado responde 400, no 500.
 - Contraseña demo sin publicar en ningún documento; rotación cambiando `Seed__Password`.
 
@@ -56,8 +61,6 @@ Medido dentro del proceso (sin red), no en Render.
 
 ### Limitaciones conocidas y deuda técnica
 
-- **Sin migraciones de EF Core:** el esquema se crea con `EnsureCreated`, y las tablas nuevas en bases existentes se crean a mano (`RevokedSessions`). El código ya aplica migraciones si se generan. Generarlas exige recrear la base de Render o marcar la migración inicial como aplicada.
-- **Sin token antiforgery:** la protección CSRF es `SameSite=Strict` más la verificación de `Origin` (ADR-004).
 - **Plan gratuito de Render:** la base vence a los 30 días de creada y el servicio tarda cerca de un minuto en despertar.
 - **Límite de login por IP:** agrupa a usuarios detrás de la misma red.
 - **Extras fuera del SRS** (rol Profesor, Inventario, Resumen): ver ADR-005.

@@ -59,6 +59,8 @@ flowchart TB
 | Endurecimiento en el pipeline de la API | NFR-SEC-002 en el entorno desplegado | ADR-004 |
 | Cliente React + TypeScript servido por la API | SRS 2.2; mismo origen evita CORS y simplifica la cookie | ADR-006 |
 | Inventario, resumen y rol Profesor | Extras fuera del alcance, aislados del flujo del SRS | ADR-005 |
+| Token antiforgery + claves de cifrado en PostgreSQL | Tercera capa contra CSRF; las sesiones sobreviven reinicios | ADR-007 |
+| Migraciones de EF Core con adopción de la base existente | Cambios de esquema versionados sin perder los datos de Render | ADR-008 |
 
 ### Separación de responsabilidades
 

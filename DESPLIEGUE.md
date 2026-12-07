@@ -75,14 +75,16 @@ Ojo: así trabajas sobre los datos reales del despliegue.
 
 Para **reiniciar los datos de demostración** en local: `docker compose down -v` (borra el volumen) y vuelve a levantar.
 
-## 8. Migraciones (opcional, recomendado)
-Hoy el esquema se crea con `EnsureCreated`. Para pasar a migraciones:
+## 8. Migraciones de EF Core
+El esquema se maneja con migraciones (`src/Celd.Infrastructure/Migrations`). Al arrancar, la aplicación aplica las que falten (`Migrate()`); no hay que hacer nada en Render.
+
+- **Base que ya existía (creada antes con `EnsureCreated`):** la aplicación detecta que tiene las tablas pero no el historial, registra `Inicial` como aplicada y solo aplica las posteriores. En los logs aparece `[migraciones] Base existente adoptada`. Los datos no se tocan ([ADR-008](docs/adr/ADR-008-migraciones-ef.md)).
+- **Cambiar el modelo** (entidades o `OnModelCreating`): genera una migración nueva y súbela junto con el cambio. La prueba `El_modelo_no_tiene_cambios_sin_migracion` falla en el CI si se olvida.
 ```powershell
 dotnet tool restore
-dotnet ef migrations add Inicial --project src/Celd.Infrastructure --startup-project src/Celd.Api
+dotnet ef migrations add NombreDelCambio --project src/Celd.Infrastructure --startup-project src/Celd.Api --output-dir Migrations
 ```
-En cuanto exista una migración, la aplicación aplica `Migrate()` al arrancar en lugar de `EnsureCreated`.
-Si la base de Render ya fue creada con `EnsureCreated`, hay que recrearla (o marcar la migración inicial como aplicada) antes del primer despliegue con migraciones.
+- El script SQL equivalente (para revisar o aplicar a mano) está en `src/Celd.Infrastructure/Migrations/script-idempotente.sql`.
 
 ## 9. Limitaciones del plan gratuito de Render
 - La base PostgreSQL gratuita **vence a los 30 días** de crearse (luego hay 14 días para pasarla a un plan pago antes de que se borre). Créala cerca de la entrega o cambia de plan.

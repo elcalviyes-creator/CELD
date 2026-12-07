@@ -32,6 +32,7 @@ Las listas aceptan `page` (desde 1) y `pageSize` (1–50, por defecto 10) y resp
 
 | Método y ruta | Quién | Operación (guía semana 1) | Requisitos | Respuesta |
 |---|---|---|---|---|
+| `GET /api/auth/csrf` | Cualquiera | — | NFR-SEC-002 | `{token}` + cookie `celd.csrf`. Enviar el token en `X-CSRF-TOKEN` en todo POST/PUT/PATCH/DELETE con sesión y en el login; pedir uno nuevo tras login/logout. Sin token válido: `403 {"error":{"code":"csrf"}}` |
 | `POST /api/auth/login` `{username, password}` | Cualquiera | O01 SignIn | FR-AUT-001 | `{displayName, role}` + cookie |
 | `POST /api/auth/logout` | Con sesión | O02 SignOut | FR-AUT-002 | 204 |
 | `GET /api/me` | Con sesión | — | FR-AUT-003 | `{displayName, role}` |

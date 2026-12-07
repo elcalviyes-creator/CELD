@@ -8,7 +8,8 @@
 | Arquitectura | `LayerContractTests` | Dirección de dependencias entre capas | Ninguno |
 | Integración | `ActiveReservationIntegrationTests`, `SecurityAndAtomicityTests`, `PaginationTests`, `ReviewFixTests`, `ConcurrencyTests` | Autorización y propiedad, atomicidad (AC-10), paginación, concurrencia | SQLite |
 | Integración fiel al proveedor | `PostgresIntegrationTests` | AC-04 con 6 peticiones simultáneas, búsqueda sin mayúsculas, reserva tras devolución | **PostgreSQL** |
-| HTTP de punta a punta | `HttpEndToEndTests.cs` | App real: flujo completo, 401/403/404/409/429, cabeceras, CSRF por origen, sesión revocada (AC-02), rendimiento (AC-16), rotación de contraseña | **PostgreSQL** |
+| Migraciones | `MigrationTests.cs` | Modelo sin cambios pendientes, base nueva con todas las migraciones, adopción de una base creada con `EnsureCreated` sin perder datos | **PostgreSQL** (la primera no) |
+| HTTP de punta a punta | `HttpEndToEndTests.cs` | App real: flujo completo, 401/403/404/409/429, cabeceras, CSRF por origen y token antiforgery, sesión revocada (AC-02), sesión que sobrevive un reinicio, rendimiento (AC-16), rotación de contraseña | **PostgreSQL** |
 | Navegador | `client/e2e/flujo.spec.ts` (Playwright) | AC-01, Reservar → Entregar → Devolver con historial, camino negativo | App real + PostgreSQL |
 
 Las pruebas marcadas con PostgreSQL se **omiten** (no fallan) si no defines `CELD_TEST_POSTGRES`. En el CI siempre corren.
