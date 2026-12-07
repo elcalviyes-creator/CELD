@@ -1,14 +1,17 @@
 using Celd.Domain;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 namespace Celd.Infrastructure;
 
-public class CeldDbContext(DbContextOptions<CeldDbContext> o) : DbContext(o)
+public class CeldDbContext(DbContextOptions<CeldDbContext> o) : DbContext(o), IDataProtectionKeyContext
 {
     public DbSet<Item> Items => Set<Item>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
     public DbSet<HistoryEvent> History => Set<HistoryEvent>();
     public DbSet<RevokedSession> RevokedSessions => Set<RevokedSession>();
+    /// <summary>Claves de cifrado de ASP.NET Core (cookies y tokens antiforgery), persistidas para sobrevivir reinicios.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
