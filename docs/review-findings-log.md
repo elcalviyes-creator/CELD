@@ -40,6 +40,7 @@ Registro de hallazgos de las revisiones, qué se decidió y cómo se verificó. 
 | RF-19 | El rendimiento no se medía en las condiciones de NFR-PERF-001 | Rev-Equipo (Día 7) | Media | Corregido: prueba con ≥50 equipos y ≥100 reservas, límite de 2 s | `AC16_catalogo_y_reservas…` |
 | RF-20 | El CI probaba con PostgreSQL 16 y Render creó PostgreSQL 18 | Rev-Equipo (Día 7) | Baja | Corregido: CI y docker-compose en PostgreSQL 18 | `ci.yml` |
 | RF-21 | Las pruebas HTTP no existían: solo se probaban los servicios | Rev-Equipo (Día 7) | Media | Corregido: `HttpEndToEndTests` con la app real | CI |
+| RF-28 | En pantallas anchas (5 columnas) el botón **Solicitar** de las tarjetas se veía cortado | Prueba AC-15 con testigo (2026-12-06) | Baja | Corregido: los botones bajan a otra línea si no caben | Revisión visual en 390, 1100, 1366 y 2400 px sin botones cortados |
 
 ## Recomendaciones diferidas o rechazadas
 

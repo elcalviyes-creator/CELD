@@ -326,7 +326,8 @@ button:hover::after{animation:sheen .85s ease}
 .inline-label{margin:0;align-self:center}
 .tools select{width:auto;border-radius:999px}
 .eq-name{margin:0}
-.eq-actions{display:flex;gap:6px}
+.eq-foot{flex-wrap:wrap;row-gap:10px}
+.eq-actions{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}   /* si no caben junto al estado, bajan a otra línea en vez de cortarse */
 .who-anon{font-size:13px;font-weight:600;color:var(--muted)}
 .nowrap{white-space:nowrap}
 tbody tr.done td{color:#56708a}
