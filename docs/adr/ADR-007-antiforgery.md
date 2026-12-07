@@ -26,3 +26,4 @@ Las claves con que ASP.NET Core cifra la cookie de sesión y el token (Data Prot
 - (+) Las sesiones sobreviven reinicios y despliegues (`La_sesion_sobrevive_un_reinicio_de_la_aplicacion`).
 - (−) Una petición extra (`/api/auth/csrf`) antes de la primera operación y después de cada login/logout.
 - (−) Cualquier cliente nuevo (otra app, scripts) debe pedir y enviar el token.
+- (−) Las claves se guardan sin cifrar en la base (ASP.NET Core lo avisa en los logs con `XmlKeyManager[35]`). Quien pueda leer la base ya tiene acceso a todos los datos; cifrarlas exigiría un certificado o un servicio de claves que el plan gratuito no ofrece.
