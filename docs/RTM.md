@@ -50,7 +50,7 @@ Abreviaturas de pruebas:
 | FR-RES-006 | Registrar devolución | `ReturnAsync` | HTTP flujo; E2E | Pasa (CI) |
 | FR-RES-007 | Historial cronológico con actor y hora | `GET /api/reservations/{id}`, `ReservationDialog` | HTTP (3 eventos); E2E (orden Reservado, Prestado, Devuelto) | Pasa (CI) |
 | FR-ERR-001 | Formato de error único por categoría | Middleware de errores en `Program.cs`; `docs/api.md` | HTTP 400/401/403/404/409/429 | Pasa (CI) |
-| FR-ERR-002 | Estados de carga, vacío, éxito y error | `components/States.tsx` | E2E (vacío y éxito); carga y error: procedimiento C | Parcial: vacío y éxito **Pasa (CI)**; carga y error **Pendiente (testigo)** |
+| FR-ERR-002 | Estados de carga, vacío, éxito y error | `components/States.tsx` | E2E (vacío y éxito); carga y error: procedimiento C | Pasa: vacío y éxito en el CI; carga y error a mano (procedimiento C, pasos 3 y 5) |
 
 ## 3. Datos (DR)
 
@@ -71,12 +71,12 @@ Abreviaturas de pruebas:
 | NFR-SEC-002 | Cookie Secure + HttpOnly + SameSite=Strict; CSRF por Origin + token antiforgery; claves de cifrado en PostgreSQL; sin secretos | HTTP `Una_peticion_desde_otro_sitio…`, `Las_respuestas_llevan_cabeceras…`, `AntiforgeryTests`, `La_sesion_sobrevive_un_reinicio…`; inspección de `Set-Cookie` en Render | Pasa (CI) y en producción (procedimiento B, paso 10) |
 | NFR-REL-001 | Índice filtrado en PostgreSQL | PG `AC04_en_PostgreSQL…` | Pasa (CI) |
 | NFR-REL-002 | Una transacción por operación; persistencia | Seg AC10; DR-005 | Pasa (CI) |
-| NFR-USAB-001 | Botones y etiquetas reales, `<dialog>`, texto en estados | E2E usa teclado para el login; procedimiento C | **Pendiente (testigo)** |
+| NFR-USAB-001 | Botones y etiquetas reales, `<dialog>`, texto en estados | E2E usa teclado para el login; procedimiento C | Pasa (CI y manual, procedimiento C) |
 | NFR-PERF-001 | Paginación en la base | `PerformanceTests.AC16_…` (≥50 equipos, ≥100 reservas, < 2 s) | Pasa (CI): p95 ≤ 11 ms en CI (ver RELEASE-NOTES) |
 | NFR-TEST-001 | Pruebas de transiciones, autorización e integración con persistencia real | Toda la suite; resultados como artefacto `resultados-pruebas-<sha>` | Pasa (CI) |
 | NFR-TEST-002 | Prueba de navegador automatizada + procedimiento manual | E2E; procedimiento B | Pasa (CI) |
 | NFR-TRC-001 | Este documento | — | Pasa (inspección) |
-| NFR-DOC-001 | README, api.md, architecture.md, ADR-001…006, DESPLIEGUE.md, limitaciones | Seguir el README en una máquina limpia (AC-13) | Pasa (inspección); máquina limpia **Pendiente (testigo)** |
+| NFR-DOC-001 | README, api.md, architecture.md, ADR-001…008, DESPLIEGUE.md, limitaciones | Seguir el README en una máquina limpia (AC-13) | Pasa (inspección); máquina limpia **Pendiente (testigo)** |
 | NFR-CI-001 | `ci.yml`: PR + push a main, versiones fijadas, build de cliente y servidor, pruebas, falla visible | Corridas verde → roja → verde (RELEASE-NOTES) | Pasa (CI) |
 | NFR-DEP-001 | Render + PostgreSQL (equivalente aprobado), SHA visible, rollback documentado | `/api/version`, `/health`; procedimiento B | Pasa (testigo, 2026-12-06) |
 
@@ -94,7 +94,7 @@ Abreviaturas de pruebas:
 | AC-08 | E2E (bob puede volver a reservar); PG | Pasa (CI) |
 | AC-09 | Dom transiciones ilegales; HTTP retorno repetido → 409 sin historial nuevo | Pasa (CI) |
 | AC-10 | Seg `AC10_…` (fallo forzado no deja nada a medias); E2E historial | Pasa (CI) |
-| AC-11 | Procedimiento C | **Pendiente (testigo)** |
+| AC-11 | Procedimiento C ejecutado el 2026-12-06 sobre `6070dca` (escritorio y iPhone) | Pasa (manual) |
 | AC-12 | Este RTM + artefactos del CI por SHA | Pasa (CI) |
 | AC-13 | El CI construye y prueba desde un checkout limpio en cada corrida; falta un revisor humano siguiendo el README | Parcial: **Pendiente (testigo)** |
 | AC-14 | Corridas verde → roja (falla deliberada) → verde en el PR #2 | Pasa (CI) |
