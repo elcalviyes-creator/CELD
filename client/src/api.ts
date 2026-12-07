@@ -10,14 +10,37 @@ export class NetworkError extends Error {
   constructor() { super('No se pudo contactar al servidor. Comprobando el estado actual…'); }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+/**
+ * Token antiforgery (ver docs/adr/ADR-007-antiforgery.md). El servidor lo emite en GET /api/auth/csrf y exige que
+ * toda petición que cambia datos lo envíe en el encabezado X-CSRF-TOKEN. El token va ligado al usuario, así que se
+ * descarta al iniciar o cerrar sesión y se pide uno nuevo en la siguiente operación.
+ */
+let csrfToken: string | null = null;
+const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+async function getCsrfToken(): Promise<string> {
+  if (csrfToken) return csrfToken;
   let res: Response;
   try {
-    res = await fetch('/api' + path, {
-      credentials: 'same-origin',
-      ...init,
-      headers: init.body ? { 'Content-Type': 'application/json', ...init.headers } : init.headers,
-    });
+    res = await fetch('/api/auth/csrf', { credentials: 'same-origin' });
+  } catch {
+    throw new NetworkError();
+  }
+  if (!res.ok) throw new ApiError(res.status, 'csrf', 'No se pudo preparar la operación. Recarga la página e inténtalo de nuevo.');
+  csrfToken = ((await res.json()) as { token: string }).token;
+  return csrfToken;
+}
+
+export function resetCsrfToken() { csrfToken = null; }
+
+async function request<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
+  const method = (init.method ?? 'GET').toUpperCase();
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
+  if (init.body) headers['Content-Type'] = 'application/json';
+  if (UNSAFE.has(method)) headers['X-CSRF-TOKEN'] = await getCsrfToken();
+  let res: Response;
+  try {
+    res = await fetch('/api' + path, { credentials: 'same-origin', ...init, method, headers });
   } catch {
     throw new NetworkError();
   }
@@ -25,6 +48,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const e = data?.error;
+    // Token vencido o de otra sesión (por ejemplo, tras un reinicio del servidor): se pide uno nuevo y se reintenta una vez.
+    if (res.status === 403 && e?.code === 'csrf' && !retried) {
+      resetCsrfToken();
+      return request<T>(path, init, true);
+    }
     throw new ApiError(res.status, e?.code ?? 'error', e?.message ?? `Ocurrió un error (${res.status}).`);
   }
   return data as T;
@@ -35,8 +63,12 @@ const qs = (o: Record<string, string | number | undefined>) =>
 const post = <T,>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
 
 export const api = {
-  login: (username: string, password: string) => post<Me>('/auth/login', { username, password }),
-  logout: () => post<void>('/auth/logout'),
+  login: async (username: string, password: string) => {
+    const me = await post<Me>('/auth/login', { username, password });
+    resetCsrfToken();   // el token anterior era del visitante anónimo
+    return me;
+  },
+  logout: () => post<void>('/auth/logout').finally(resetCsrfToken),
   me: () => request<Me>('/me'),
   version: () => request<Version>('/version'),
 

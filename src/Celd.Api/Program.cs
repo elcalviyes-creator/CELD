@@ -4,6 +4,8 @@ using Celd.Domain;
 using Celd.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
@@ -36,6 +38,21 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; };
 });
 builder.Services.AddAuthorization();
+
+// Claves de cifrado de cookies y tokens guardadas en PostgreSQL: sobreviven reinicios y despliegues de Render
+// (antes vivían dentro del contenedor y cada reinicio cerraba todas las sesiones).
+builder.Services.AddDataProtection().SetApplicationName("CELD").PersistKeysToDbContext<CeldDbContext>();
+
+// Token antiforgery (NFR-SEC-002): el cliente lo pide en GET /api/auth/csrf y lo manda en X-CSRF-TOKEN.
+// Se suma a SameSite=Strict y a la verificación de Origin (defensa en profundidad, ADR-007).
+builder.Services.AddAntiforgery(o =>
+{
+    o.HeaderName = "X-CSRF-TOKEN";
+    o.Cookie.Name = "celd.csrf";
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SameSite = SameSiteMode.Strict;
+    o.Cookie.SecurePolicy = isDev ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+});
 
 // La plataforma termina TLS y reenvía la petición por HTTP: se confía en X-Forwarded-Proto/For para saber que fue HTTPS
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -132,7 +149,28 @@ if (!File.Exists(Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.En
     app.MapGet("/", () => Results.Content(
         "<h1>CELD</h1><p>La API está funcionando, pero falta compilar el cliente React:</p><pre>cd client\nnpm ci\nnpm run build</pre>",
         "text/html; charset=utf-8"));
-app.UseAuthentication(); app.UseAuthorization();
+app.UseAuthentication();
+
+// Valida el token antiforgery en toda petición de la API que cambia estado y lleva una sesión, y siempre en el login
+// (evita el "login CSRF"). Una petición anónima a otra ruta no puede actuar como nadie: la autorización responde 401.
+app.Use(async (ctx, next) =>
+{
+    var m = ctx.Request.Method;
+    var cambiaEstado = HttpMethods.IsPost(m) || HttpMethods.IsPut(m) || HttpMethods.IsDelete(m) || HttpMethods.IsPatch(m);
+    var esLogin = ctx.Request.Path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase);
+    if (cambiaEstado && ctx.Request.Path.StartsWithSegments("/api") && (esLogin || ctx.User.Identity?.IsAuthenticated == true))
+    {
+        try { await ctx.RequestServices.GetRequiredService<IAntiforgery>().ValidateRequestAsync(ctx); }
+        catch (AntiforgeryValidationException)
+        {
+            ctx.Response.StatusCode = 403;
+            await ctx.Response.WriteAsJsonAsync(new { error = new { code = "csrf", message = "El token de seguridad no es válido o venció. Recarga la página e inténtalo de nuevo." } });
+            return;
+        }
+    }
+    await next();
+});
+app.UseAuthorization();
 app.UseRateLimiter();
 
 // ---- Operación: salud y versión desplegada (AC-15: el SHA mostrado debe coincidir con el commit) ----
@@ -147,6 +185,8 @@ app.MapGet("/api/version", (IHostEnvironment env) => Results.Ok(new
 static Actor Me(ClaimsPrincipal u) => new(int.Parse(u.FindFirstValue(ClaimTypes.NameIdentifier)!), u.Identity!.Name!, u.FindFirstValue(ClaimTypes.Role)!);
 
 // ---- Auth ----
+// Entrega un token antiforgery ligado a la sesión actual (anónima o autenticada); hay que pedir uno nuevo tras login/logout
+app.MapGet("/api/auth/csrf", (IAntiforgery af, HttpContext ctx) => Results.Ok(new { token = af.GetAndStoreTokens(ctx).RequestToken }));
 app.MapPost("/api/auth/login", async (LoginRequest req, AuthService auth, HttpContext ctx) =>
 {
     var u = await auth.LoginAsync(req);
