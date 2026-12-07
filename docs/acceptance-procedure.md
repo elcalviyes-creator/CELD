@@ -16,19 +16,21 @@ Cubre NFR-TEST-002 (Reservar → Entregar → Devolver y un camino negativo), AC
 
 | # | Paso | Resultado esperado | Observado | ✔/✘ |
 |---|---|---|---|---|
-| 1 | Abrir `/api/version` | `sha` igual al último commit de `main` en GitHub | `079957515ff6…`, entorno Production; igual a `main` | ✔ |
+| 1 | Abrir `/api/version` | `sha` igual al último commit de `main` en GitHub | `6070dcac92da56241fe42efaf5abaa651ba45f08`, entorno Production; igual a `main`. La pantalla de la app muestra "Versión 6070dca" | ✔ |
 | 2 | Abrir `/health` | `{"status":"ok"}` | `{"status":"ok"}` | ✔ |
 | 3 | Sin iniciar sesión, buscar "laptop" y abrir un detalle | Lista filtrada; detalle con descripción y disponibilidad | Funcionó como se esperaba | ✔ |
-| 4 | Iniciar sesión con una contraseña incorrecta | "Credenciales inválidas.", sin entrar | "⚠ Credenciales inválidas.", no entró | ✔ |
-| 5 | Entrar como `alice`, **Solicitar** un equipo disponible (anotar su código) | Aviso de éxito; el equipo pasa a "No disponible" | Reserva #70 de BOC-001 creada. Defecto visual: el botón Solicitar se veía cortado en pantallas anchas (RF-28, corregido) | ✔ |
-| 6 | En *Mis préstamos*, abrir **Historial** de esa reserva | 1 evento: Reservado, por Alice, con fecha | 1 evento: Reservado por Alice (Estudiante), 6 dic 2026 19:55 | ✔ |
-| 7 | Salir; entrar como `bob` y buscar el mismo equipo | Aparece "No disponible", sin botón Solicitar | BOC-001 "No disponible", sin botón Solicitar | ✔ |
-| 8 | Salir; entrar como `sam`, *Préstamos*, filtro **Reservado**, **Registrar entrega** | Estado Prestado | #70 pasó a Prestado | ✔ |
-| 9 | Filtro **Prestado**, **Registrar devolución** | Estado Devuelto | #70 pasó a Devuelto, sin más acciones disponibles | ✔ |
-| 10 | Abrir el historial | 3 eventos en orden: Reservado, Prestado, Devuelto | Reservado (Alice, 19:55), Prestado (Sam, 19:59), Devuelto (Sam, 19:59) | ✔ |
-| 11 | **Persistencia:** en Render, *Manual Deploy → Restart service*; volver a entrar como `sam` | La reserva sigue en el historial como Devuelto | Tras reiniciar, #70 sigue Devuelto con sus 3 eventos | ✔ |
+| 4 | Iniciar sesión con una contraseña incorrecta | "Credenciales inválidas.", sin entrar (el login ya envía el token antiforgery) | "Credenciales inválidas.", no entró; sin error de token | ✔ |
+| 5 | Entrar como `alice`, **Solicitar** un equipo disponible (anotar su código) | Aviso de éxito; el equipo pasa a "No disponible" | "Solicitud registrada: Adaptador USB-C a HDMI (HDM-002)"; reserva #72; HDM-002 "No disponible" | ✔ |
+| 6 | En *Mis préstamos*, abrir **Historial** de esa reserva | 1 evento: Reservado, por Alice, con fecha | 1 evento: Reservado por Alice (Estudiante), 22:08 | ✔ |
+| 7 | Salir; entrar como `bob` y buscar el mismo equipo | Aparece "No disponible", sin botón Solicitar | HDM-002 "No disponible", sin botón Solicitar | ✔ |
+| 8 | Salir; entrar como `sam`, *Préstamos*: **Registrar entrega** y luego **Registrar devolución** | Prestado → Devuelto | #72 pasó a Prestado y luego a Devuelto | ✔ |
+| 9 | Abrir el historial | 3 eventos en orden: Reservado, Prestado, Devuelto | Reservado (Alice, 22:08), Prestado (Sam, 22:11), Devuelto (Sam, 22:11) | ✔ |
+| 10 | DevTools → Application → Cookies | `celd.auth` y `celd.csrf` con HttpOnly, Secure y SameSite=Strict | Ambas con HttpOnly ✔, Secure ✔, SameSite Strict (Opera GX) | ✔ |
+| 11 | **Persistencia y sesión:** en Render, *Manual Deploy → Restart service*; recargar sin volver a entrar | Sigue con la sesión de `sam`; la reserva sigue Devuelto | Render registró reinicios a las 22:20 y 22:22; tras recargar seguía como "Sam (Personal)" y #72 seguía Devuelto con sus 3 eventos | ✔ |
 
-**Ejecutado por:** Elian · **Fecha y hora:** 2026-12-06, 19:50–20:03 (hora de Puerto Rico) · **SHA verificado:** `079957515ff6acac554e9436809d552c8bba9e42` · **Testigo:** __________
+**Ejecutado por:** Elian · **Fecha y hora:** 2026-12-06, 22:05–22:24 (UTC−4) · **SHA verificado:** `6070dcac92da56241fe42efaf5abaa651ba45f08` · **Testigo:** __________
+
+Corrida anterior (2026-12-06, 19:50–20:03, SHA `0799575`): los pasos 1–9 y 11 pasaron; ahí se encontró RF-28 (botón Solicitar cortado, corregido).
 
 ## C. Usabilidad (AC-11 / NFR-USAB-001) — manual
 

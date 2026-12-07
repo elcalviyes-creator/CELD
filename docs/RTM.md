@@ -68,7 +68,7 @@ Abreviaturas de pruebas:
 | ID | Implementación | Verificación | Resultado |
 |---|---|---|---|
 | NFR-SEC-001 | Rol y propiedad en el servidor | Ver BR-AUT-001…003 | Pasa (CI) |
-| NFR-SEC-002 | Cookie Secure + HttpOnly + SameSite=Strict; CSRF por Origin + token antiforgery; claves de cifrado en PostgreSQL; sin secretos | HTTP `Una_peticion_desde_otro_sitio…`, `Las_respuestas_llevan_cabeceras…`, `AntiforgeryTests`, `La_sesion_sobrevive_un_reinicio…`; inspección de `Set-Cookie` en Render | Pasa (CI); cookie Secure en producción **Pendiente (testigo)** |
+| NFR-SEC-002 | Cookie Secure + HttpOnly + SameSite=Strict; CSRF por Origin + token antiforgery; claves de cifrado en PostgreSQL; sin secretos | HTTP `Una_peticion_desde_otro_sitio…`, `Las_respuestas_llevan_cabeceras…`, `AntiforgeryTests`, `La_sesion_sobrevive_un_reinicio…`; inspección de `Set-Cookie` en Render | Pasa (CI) y en producción (procedimiento B, paso 10) |
 | NFR-REL-001 | Índice filtrado en PostgreSQL | PG `AC04_en_PostgreSQL…` | Pasa (CI) |
 | NFR-REL-002 | Una transacción por operación; persistencia | Seg AC10; DR-005 | Pasa (CI) |
 | NFR-USAB-001 | Botones y etiquetas reales, `<dialog>`, texto en estados | E2E usa teclado para el login; procedimiento C | **Pendiente (testigo)** |
@@ -98,7 +98,7 @@ Abreviaturas de pruebas:
 | AC-12 | Este RTM + artefactos del CI por SHA | Pasa (CI) |
 | AC-13 | El CI construye y prueba desde un checkout limpio en cada corrida; falta un revisor humano siguiendo el README | Parcial: **Pendiente (testigo)** |
 | AC-14 | Corridas verde → roja (falla deliberada) → verde en el PR #2 | Pasa (CI) |
-| AC-15 | `/api/version` = SHA de `main`; `/health` ok; procedimiento B ejecutado el 2026-12-06 sobre `0799575`, incluido el reinicio | Pasa (testigo) |
+| AC-15 | `/api/version` = SHA de `main`; `/health` ok; procedimiento B ejecutado el 2026-12-06 sobre `6070dca` (versión final del código), incluidas cookies Secure y la sesión que sobrevive al reinicio | Pasa (testigo pendiente de nombre) |
 | AC-16 | `PerformanceTests.AC16_…`: condiciones y tiempos impresos en el log del CI | Pasa (CI) |
 
 ## 6. Extras fuera del SRS (no cuentan como requisitos)
