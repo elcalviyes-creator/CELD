@@ -1,0 +1,30 @@
+# Temporal: genera una migración de EF Core con la herramienta oficial y la publica como artefacto.
+# Se elimina cuando las migraciones quedan versionadas.
+name: Generar migración
+
+on:
+  push:
+    branches: [seguridad-antiforgery-migraciones]
+    paths: [tools/migracion-a-generar.txt]
+
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.404'
+      - name: Restaurar la herramienta dotnet-ef (versión fijada en .config/dotnet-tools.json)
+        run: dotnet tool restore
+      - name: Generar la migración
+        run: |
+          NOMBRE=$(tr -d '[:space:]' < tools/migracion-a-generar.txt)
+          dotnet ef migrations add "$NOMBRE" --project src/Celd.Infrastructure --startup-project src/Celd.Api --output-dir Migrations
+          ls -la src/Celd.Infrastructure/Migrations
+      - name: Script SQL de referencia (todas las migraciones)
+        run: dotnet ef migrations script --idempotent --project src/Celd.Infrastructure --startup-project src/Celd.Api -o src/Celd.Infrastructure/Migrations/script-idempotente.sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: migraciones
+          path: src/Celd.Infrastructure/Migrations
