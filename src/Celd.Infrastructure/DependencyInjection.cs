@@ -2,6 +2,8 @@ using Celd.Application;
 using Celd.Domain;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -70,7 +72,7 @@ public static class DependencyInjection
     /// </summary>
     public static void PrepareSchema(CeldDbContext db)
     {
-        if (db.Database.IsNpgsql() && TableExists(db, "Items") && !db.Database.GetAppliedMigrations().Any())
+        if (db.Database.IsNpgsql() && db.GetService<IRelationalDatabaseCreator>().Exists() && TableExists(db, "Items") && !db.Database.GetAppliedMigrations().Any())
         {
             // RevokedSessions se agregó a mano en la versión anterior; si faltara, se crea igual que en Inicial.
             db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS \"RevokedSessions\" (\"Sid\" text NOT NULL, \"ExpiresAtUtc\" timestamp with time zone NOT NULL, CONSTRAINT \"PK_RevokedSessions\" PRIMARY KEY (\"Sid\"))");
