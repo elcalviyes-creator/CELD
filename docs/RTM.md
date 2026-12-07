@@ -68,7 +68,7 @@ Abreviaturas de pruebas:
 | ID | Implementación | Verificación | Resultado |
 |---|---|---|---|
 | NFR-SEC-001 | Rol y propiedad en el servidor | Ver BR-AUT-001…003 | Pasa (CI) |
-| NFR-SEC-002 | Cookie Secure + HttpOnly + SameSite=Strict; CSRF por Origin; sin secretos | HTTP `Una_peticion_desde_otro_sitio…`, `Las_respuestas_llevan_cabeceras…`; inspección de `Set-Cookie` en Render | Pasa (CI); cookie Secure en producción **Pendiente (testigo)** |
+| NFR-SEC-002 | Cookie Secure + HttpOnly + SameSite=Strict; CSRF por Origin + token antiforgery; claves de cifrado en PostgreSQL; sin secretos | HTTP `Una_peticion_desde_otro_sitio…`, `Las_respuestas_llevan_cabeceras…`, `AntiforgeryTests`, `La_sesion_sobrevive_un_reinicio…`; inspección de `Set-Cookie` en Render | Pasa (CI); cookie Secure en producción **Pendiente (testigo)** |
 | NFR-REL-001 | Índice filtrado en PostgreSQL | PG `AC04_en_PostgreSQL…` | Pasa (CI) |
 | NFR-REL-002 | Una transacción por operación; persistencia | Seg AC10; DR-005 | Pasa (CI) |
 | NFR-USAB-001 | Botones y etiquetas reales, `<dialog>`, texto en estados | E2E usa teclado para el login; procedimiento C | **Pendiente (testigo)** |

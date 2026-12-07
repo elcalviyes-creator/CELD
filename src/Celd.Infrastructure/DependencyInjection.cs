@@ -2,6 +2,8 @@ using Celd.Application;
 using Celd.Domain;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -60,18 +62,37 @@ public static class DependencyInjection
         return b.ConnectionString;
     }
 
+    /// <summary>Id de la primera migración: es el esquema que ya tenían las bases creadas con EnsureCreated.</summary>
+    public const string InitialMigrationId = "20261207001835_Inicial";
+
+    /// <summary>
+    /// El esquema se maneja con migraciones de EF Core (ver docs/adr/ADR-008-migraciones-ef.md).
+    /// Una base creada antes con EnsureCreated (como la de Render) ya tiene las tablas de la migración Inicial pero no
+    /// tiene historial; se "adopta": se registra Inicial como aplicada y Migrate() aplica solo las migraciones posteriores.
+    /// </summary>
+    public static void PrepareSchema(CeldDbContext db)
+    {
+        if (db.Database.IsNpgsql() && db.GetService<IRelationalDatabaseCreator>().Exists() && TableExists(db, "Items") && !db.Database.GetAppliedMigrations().Any())
+        {
+            // RevokedSessions se agregó a mano en la versión anterior; si faltara, se crea igual que en Inicial.
+            db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS \"RevokedSessions\" (\"Sid\" text NOT NULL, \"ExpiresAtUtc\" timestamp with time zone NOT NULL, CONSTRAINT \"PK_RevokedSessions\" PRIMARY KEY (\"Sid\"))");
+            db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS \"__EFMigrationsHistory\" (\"MigrationId\" character varying(150) NOT NULL, \"ProductVersion\" character varying(32) NOT NULL, CONSTRAINT \"PK___EFMigrationsHistory\" PRIMARY KEY (\"MigrationId\"))");
+            db.Database.ExecuteSqlRaw("INSERT INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({0}, {1}) ON CONFLICT DO NOTHING", InitialMigrationId, "8.0.11");
+            Console.WriteLine($"[migraciones] Base existente adoptada: {InitialMigrationId} registrada como aplicada.");
+        }
+        db.Database.Migrate();
+    }
+
+    private static bool TableExists(CeldDbContext db, string table) =>
+        db.Database.SqlQueryRaw<bool>("SELECT to_regclass({0}) IS NOT NULL AS \"Value\"", $"public.\"{table}\"").AsEnumerable().First();
+
     private static readonly string[] DemoUsers = ["alice", "bob", "prof", "sam"];
 
     public static void SeedDatabase(this IServiceProvider sp, IConfiguration cfg, bool requirePassword = false)
     {
         using var scope = sp.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CeldDbContext>();
-        // Con migraciones generadas (dotnet ef migrations add ...) se aplican; mientras no existan, se crea el esquema.
-        if (db.Database.GetMigrations().Any()) db.Database.Migrate();
-        else db.Database.EnsureCreated();
-        // Bases creadas antes de esta tabla (por ejemplo, la de Render): EnsureCreated no agrega tablas nuevas.
-        if (db.Database.IsNpgsql())
-            db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS \"RevokedSessions\" (\"Sid\" text PRIMARY KEY, \"ExpiresAtUtc\" timestamp with time zone NOT NULL)");
+        PrepareSchema(db);
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
         if (db.Items.Any())
         {

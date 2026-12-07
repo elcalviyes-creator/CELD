@@ -19,7 +19,7 @@ NFR-SEC-002 exige cookies seguras en el despliegue, protección CSRF en operacio
 | Contenedor | Imagen multi-etapa, usuario sin privilegios | `Dockerfile` |
 
 ## Alternativas descartadas
-- **Token antiforgery de ASP.NET Core:** más robusto ante navegadores antiguos, pero exige coordinar un token en cada petición del cliente. Con `SameSite=Strict`, mismo origen y verificación de `Origin`, el riesgo residual es bajo. Queda como mejora (RELEASE-NOTES).
+- **Token antiforgery de ASP.NET Core:** más robusto ante navegadores antiguos, pero exige coordinar un token en cada petición del cliente. Con `SameSite=Strict`, mismo origen y verificación de `Origin`, el riesgo residual es bajo. Se difirió en este ADR y luego se implementó: ver [ADR-007](ADR-007-antiforgery.md).
 - **Bloqueo de cuenta tras N intentos:** permite que un atacante bloquee cuentas ajenas (denegación de servicio). Se prefirió limitar por IP.
 
 ## Consecuencias

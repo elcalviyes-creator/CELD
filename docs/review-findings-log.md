@@ -40,14 +40,15 @@ Registro de hallazgos de las revisiones, qué se decidió y cómo se verificó. 
 | RF-19 | El rendimiento no se medía en las condiciones de NFR-PERF-001 | Rev-Equipo (Día 7) | Media | Corregido: prueba con ≥50 equipos y ≥100 reservas, límite de 2 s | `AC16_catalogo_y_reservas…` |
 | RF-20 | El CI probaba con PostgreSQL 16 y Render creó PostgreSQL 18 | Rev-Equipo (Día 7) | Baja | Corregido: CI y docker-compose en PostgreSQL 18 | `ci.yml` |
 | RF-21 | Las pruebas HTTP no existían: solo se probaban los servicios | Rev-Equipo (Día 7) | Media | Corregido: `HttpEndToEndTests` con la app real | CI |
+| RF-22 | La protección CSRF no usaba el token antiforgery de ASP.NET Core (antes diferido) | Rev-Equipo (Día 7) + revisión de otra versión del proyecto | Media | Corregido: token en `X-CSRF-TOKEN` para toda operación que cambia estado y para el login ([ADR-007](adr/ADR-007-antiforgery.md)) | `AntiforgeryTests` (4 pruebas) |
+| RF-23 | Esquema con `EnsureCreated` en lugar de migraciones (antes diferido como deuda técnica) | Rev-Equipo (Día 7) | Media | Corregido: migraciones `Inicial` y `ProteccionDeClaves`; la base de Render se adopta sin perder datos ([ADR-008](adr/ADR-008-migraciones-ef.md)) | `MigrationTests` (3 pruebas) |
+| RF-29 | Las claves de cifrado de cookies vivían dentro del contenedor: cada reinicio de Render cerraba todas las sesiones | Rev-Equipo (al implementar RF-22) | Media | Corregido: claves de Data Protection guardadas en PostgreSQL | `La_sesion_sobrevive_un_reinicio_de_la_aplicacion` |
 | RF-28 | En pantallas anchas (5 columnas) el botón **Solicitar** de las tarjetas se veía cortado | Prueba AC-15 con testigo (2026-12-06) | Baja | Corregido: los botones bajan a otra línea si no caben | Revisión visual en 390, 1100, 1366 y 2400 px sin botones cortados |
 
 ## Recomendaciones diferidas o rechazadas
 
 | ID | Recomendación | Decisión | Justificación |
 |---|---|---|---|
-| RF-22 | Token antiforgery de ASP.NET Core | Diferido | Con mismo origen, `SameSite=Strict` y verificación de `Origin`, el riesgo residual es bajo; agregarlo exige coordinar un token en cada petición del cliente (ADR-004) |
-| RF-23 | Migraciones de EF Core en lugar de `EnsureCreated` | Diferido (deuda técnica) | El código ya aplica migraciones si existen. Generarlas obliga a recrear o marcar la base de Render antes de la entrega final; el riesgo de romper el despliegue se consideró mayor que el beneficio ahora |
 | RF-24 | Bloquear la cuenta tras N intentos fallidos | Rechazado | Permite que un atacante bloquee cuentas ajenas; se limita por IP |
 | RF-25 | Quitar el rol Profesor y la pantalla de Inventario (fuera de alcance del SRS) | Rechazado | Decisión del equipo: se mantienen como extras que no alteran reglas obligatorias (ADR-005) |
 | RF-26 | Plan gratuito de Render: la base vence a los 30 días y el servicio se duerme | Aceptado | Destino aprobado por el instructor; se documenta y se "despierta" el servicio antes de presentar |

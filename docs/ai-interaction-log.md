@@ -60,7 +60,7 @@ El equipo usó un asistente de IA (Claude) para generar y revisar gran parte del
 | Migrar el cliente a React o declarar la desviación | Costo y riesgo frente al plazo de entrega; alcance del curso |
 | Mantener el rol Profesor y el Inventario | Prioridades del equipo frente al alcance estricto del SRS (ADR-005) |
 | Render + PostgreSQL como destino | Requería la aprobación del instructor |
-| Diferir migraciones y token antiforgery | Equilibrio entre riesgo de romper el despliegue y beneficio antes del cierre |
+| Diferir migraciones y token antiforgery, y luego implementarlos | Equilibrio entre riesgo de romper el despliegue y beneficio; el equipo los pidió tras comparar con otra versión del proyecto |
 | Contenido de la discusión del Día 6 | Solo el equipo sabe qué se dijo en clase |
 
 ## Lecciones para proyectos futuros
