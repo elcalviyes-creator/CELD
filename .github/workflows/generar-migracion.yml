@@ -5,7 +5,10 @@ name: Generar migración
 on:
   push:
     branches: [seguridad-antiforgery-migraciones]
-    paths: [tools/migracion-a-generar.txt]
+    paths: [tools/migracion-a-generar.txt, .github/workflows/generar-migracion.yml]
+
+permissions:
+  contents: write
 
 jobs:
   generar:
@@ -24,7 +27,11 @@ jobs:
           ls -la src/Celd.Infrastructure/Migrations
       - name: Script SQL de referencia (todas las migraciones)
         run: dotnet ef migrations script --idempotent --project src/Celd.Infrastructure --startup-project src/Celd.Api -o src/Celd.Infrastructure/Migrations/script-idempotente.sql
-      - uses: actions/upload-artifact@v4
-        with:
-          name: migraciones
-          path: src/Celd.Infrastructure/Migrations
+      - name: Guardar la migración generada en la rama
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/Celd.Infrastructure/Migrations
+          git commit -m "Migración $(tr -d '[:space:]' < tools/migracion-a-generar.txt) generada con dotnet ef 8.0.11"
+          git push
+# reintento: commit de vuelta
