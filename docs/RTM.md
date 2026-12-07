@@ -60,7 +60,7 @@ Abreviaturas de pruebas:
 | DR-002 | `User` con Id, nombre, rol y `PasswordHash` (ASP.NET Identity `PasswordHasher`) | Inspección; `SeedPasswordRotationTests` | Pasa (CI) |
 | DR-003 | `Reservation` con Id, ItemId, StudentId, Status, CreatedAtUtc | HTTP flujo | Pasa (CI) |
 | DR-004 | `HistoryEvent` con ReservationId, Status, ActorId, AtUtc | Seg AC10; HTTP flujo | Pasa (CI) |
-| DR-005 | Relaciones en PostgreSQL; persisten al reiniciar | `SeedPasswordRotationTests` (reinicia sobre la misma base); AC-15 paso 11 | Pasa (CI); en producción **Pendiente (testigo)** |
+| DR-005 | Relaciones en PostgreSQL; persisten al reiniciar | `SeedPasswordRotationTests` (reinicia sobre la misma base); AC-15 paso 11 | Pasa (CI y testigo en producción) |
 | DR-006 | Disponibilidad calculada desde el estado persistido (sin columna duplicada) | `WithAvailability` | Pag `Catalogo_calcula_disponibilidad_dentro_de_la_pagina` | Pasa (CI) |
 
 ## 4. No funcionales (NFR)
@@ -78,7 +78,7 @@ Abreviaturas de pruebas:
 | NFR-TRC-001 | Este documento | — | Pasa (inspección) |
 | NFR-DOC-001 | README, api.md, architecture.md, ADR-001…006, DESPLIEGUE.md, limitaciones | Seguir el README en una máquina limpia (AC-13) | Pasa (inspección); máquina limpia **Pendiente (testigo)** |
 | NFR-CI-001 | `ci.yml`: PR + push a main, versiones fijadas, build de cliente y servidor, pruebas, falla visible | Corridas verde → roja → verde (RELEASE-NOTES) | Pasa (CI) |
-| NFR-DEP-001 | Render + PostgreSQL (equivalente aprobado), SHA visible, rollback documentado | `/api/version`, `/health`; procedimiento B | Automático: **Pasa**; flujo con testigo: **Pendiente (testigo)** |
+| NFR-DEP-001 | Render + PostgreSQL (equivalente aprobado), SHA visible, rollback documentado | `/api/version`, `/health`; procedimiento B | Pasa (testigo, 2026-12-06) |
 
 ## 5. Criterios de aceptación (AC)
 
@@ -98,7 +98,7 @@ Abreviaturas de pruebas:
 | AC-12 | Este RTM + artefactos del CI por SHA | Pasa (CI) |
 | AC-13 | El CI construye y prueba desde un checkout limpio en cada corrida; falta un revisor humano siguiendo el README | Parcial: **Pendiente (testigo)** |
 | AC-14 | Corridas verde → roja (falla deliberada) → verde en el PR #2 | Pasa (CI) |
-| AC-15 | `/api/version` = SHA de `main`; `/health` ok; procedimiento B | Automático: Pasa; flujo con testigo: **Pendiente (testigo)** |
+| AC-15 | `/api/version` = SHA de `main`; `/health` ok; procedimiento B ejecutado el 2026-12-06 sobre `0799575`, incluido el reinicio | Pasa (testigo) |
 | AC-16 | `PerformanceTests.AC16_…`: condiciones y tiempos impresos en el log del CI | Pasa (CI) |
 
 ## 6. Extras fuera del SRS (no cuentan como requisitos)
